@@ -30,10 +30,10 @@ jobs:
       - run: npm run build
       - name: Install Wrangler globally
         run: npm install -g wrangler@4
+      - name: Ensure Pages project exists
+        run: npx wrangler pages project create accounting-game --production-branch=master || true
       - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: '11ed8fd8b35356ea99612244adb53ffa'
-          command: pages deploy dist --project-name=accounting-game
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
+        run: npx wrangler pages deploy dist --project-name=accounting-game --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: '11ed8fd8b35356ea99612244adb53ffa'
