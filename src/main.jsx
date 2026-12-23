@@ -8,12 +8,14 @@ import './styles/global.css'
 // Debug: 记录路由变化（按3次Esc打开调试面板后查看）
 const RouterDebugger = () => {
   const location = useLocation()
-  console.log('[RouterDebug] 路由变化:', location.pathname)
+  if (import.meta.env.DEV) console.log('[RouterDebug] 路由变化:', location.pathname)
   return null
 }
 
-// Debug Panel: 连按3次 Esc 打开/关闭，捕获 console/error/unhandledrejection
-(function initDebugPanel() {
+// Debug Panel: 连按3次 Esc 打开/关闭，捕获 console/error/unhandledrejection（仅开发环境启用）
+if (import.meta.env.DEV) initDebugPanel()
+
+function initDebugPanel() {
   let escPressCount = 0
   let escPressTimer = null
   let panelVisible = false
@@ -99,13 +101,13 @@ const RouterDebugger = () => {
       }
     }
   })
-})()
+}
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>
       <UserProvider>
-        <RouterDebugger />
+        {import.meta.env.DEV && <RouterDebugger />}
         <App />
       </UserProvider>
     </HashRouter>

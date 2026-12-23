@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm install --legacy-peer-deps
+      - run: npm ci
       - run: npm run build
       - name: Install Wrangler globally
         run: npm install -g wrangler@4

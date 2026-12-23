@@ -13,9 +13,29 @@
       window.addEventListener('error', function (e) {
         var root = document.getElementById('root');
         if (!root) return;
+        // 忽略资源加载错误；App 已挂载后不再接管页面，避免把运行中的界面整个清掉
+        if (e.target && e.target !== window) return;
+        if (root.childElementCount > 0) return;
         var msg = (e && (e.message || (e.error && e.error.message))) || '未知错误';
         var stack = e && e.error && e.error.stack ? e.error.stack : '';
-        root.innerHTML = '<div style="padding:16px;font-family:sans-serif;color:#e74c3c"><div style="font-weight:800;font-size:16px">⚠️ 启动出错</div><div style="margin-top:8px;font-weight:700;white-space:pre-wrap;word-break:break-all">' + msg + '</div>' + (stack ? '<pre style="white-space:pre-wrap;font-size:12px;background:#fbeaea;padding:10px;border-radius:8px;margin-top:8px;max-height:300px;overflow:auto">' + stack + '</pre>' : '') + '</div>';
+        var wrap = document.createElement('div');
+        wrap.style.cssText = 'padding:16px;font-family:sans-serif;color:#e74c3c';
+        var title = document.createElement('div');
+        title.style.cssText = 'font-weight:800;font-size:16px';
+        title.textContent = '⚠️ 启动出错';
+        var msgEl = document.createElement('div');
+        msgEl.style.cssText = 'margin-top:8px;font-weight:700;white-space:pre-wrap;word-break:break-all';
+        msgEl.textContent = msg;
+        wrap.appendChild(title);
+        wrap.appendChild(msgEl);
+        if (stack) {
+          var pre = document.createElement('pre');
+          pre.style.cssText = 'white-space:pre-wrap;font-size:12px;background:#fbeaea;padding:10px;border-radius:8px;margin-top:8px;max-height:300px;overflow:auto';
+          pre.textContent = stack;
+          wrap.appendChild(pre);
+        }
+        root.textContent = '';
+        root.appendChild(wrap);
       }, true);
     </script>
   </head>
