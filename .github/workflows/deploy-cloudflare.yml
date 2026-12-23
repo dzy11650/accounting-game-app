@@ -34,6 +34,6 @@ jobs:
         uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: '8419a08308bb0a9b6a9c1a2dd181ae7d'
+          accountId: '11ed8fd8b35356ea99612244adb53ffa'
           command: pages deploy dist --project-name=accounting-game
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
