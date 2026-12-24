@@ -106,6 +106,9 @@ cd android
 | 🪟 Windows（Tauri 安装版） | [会计小当家_2.0.4_x64-setup.exe](https://gitee.com/dzy11650/accounting-game-app/releases/download/v2.0.4/%E4%BC%9A%E8%AE%A1%E5%B0%8F%E5%BD%93%E5%AE%B6_2.0.4_x64-setup.exe) | 1.3 MB | NSIS 安装包，安装后从开始菜单/桌面快捷方式启动 |
 
 > 上述安装包均已包含 v2.0.4 全部 bug 修复（非科技公司税务卡死、邪道·不发工资 `evilSalary` 崩溃等），直接下载即为最新正确版本，无需再区分「修复版」。
+
+> 说明：**v2.0.5 为 Web 端修复版本**（前端加固与 CI/部署修复），未重新构建桌面端 / 安卓安装包；上表安装包仍为 v2.0.4，可正常使用。
+
 ## 存档系统
 
 游戏进度通过 `localStorage` 自动存档（键名 `accounting_game_save_v1`），每次关键决策后写入。存档结构带版本号字段（`SAVE_VERSION = 1`），后续若升级存档字段，由 `migrate()` 方法做向后兼容补齐——旧档读入时缺失字段自动补默认值，老档不报错、不丢状态。
@@ -123,9 +126,18 @@ cd android
 ```
 
 > 所有安装包发布于 Release **[v2.0.4](https://gitee.com/dzy11650/accounting-game-app/releases/tag/v2.0.4)**。
+
+> v2.0.5 为 Web 端修复，未在 Gitee 发布新安装包；安装包最新仍为 v2.0.4。
 > Tauri 安装版 / 便携版使用中文文件名，下载时若浏览器提示请正常保存，安装后在开始菜单 / 桌面快捷方式启动。
 >
 > ⚠️ Windows 安装包暂未做代码签名，首次运行若遇 SmartScreen 提示「请在打开前确保信任」，请点击「更多信息」→「仍要运行」即可正常启动（并非病毒，详见 Release 说明）。
+
+### v2.0.5 更新内容（Web 端修复与部署加固）
+- 🐛 修复 Cloudflare Pages 根路径部署下 JS/CSS/favicon 404：Vite `base` 改为 `'./'`，同时兼容 GitHub Pages 子路径。
+- 🧰 补齐 `package-lock.json`，CI 恢复 `npm ci`；移除与 ESLint 8 冲突的 `@eslint/js`。
+- 🔒 启动错误兜底改为安全 DOM 渲染（`textContent`），不再用 `innerHTML` 拼接错误信息；忽略资源加载错误，且不覆盖已挂载界面。
+- 🧹 调试面板与路由日志仅在开发环境启用。
+- ✅ 单元测试 111 项全部通过，lint 0 error，CI 与两条 Pages 部署流水线均通过。
 
 ### v2.0.4 更新内容
 - 🔁 **销售可多次成交**：持续经营「卖货收款」不再点一次就跳下一步，改为可反复卖货 / 接单累计笔数，点「完成本月销售」才进入下一步。工厂、科技等重资产公司靠多接单稳定盈利，利润曲线不再「越做越亏」。
