@@ -120,12 +120,18 @@ export function UserProvider({ children }) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) return { ...defaultState, ...JSON.parse(raw) }
-    } catch (e) {}
+    } catch {
+      /* localStorage 不可用时忽略 */
+    }
     return init
   })
 
   useEffect(() => {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)) } catch (e) {}
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      /* localStorage 不可用时忽略 */
+    }
   }, [state])
 
   return (

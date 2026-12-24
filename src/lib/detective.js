@@ -135,9 +135,11 @@ function shuffle(arr) {
  * @param template { id, title, desc, level, entries[] }
  * @returns { wrong, errorType, errorIndex, hint, explanation }
  */
-export function injectError(template) {
+export function injectError(template, forcedType) {
   const types = Object.values(ERROR_TYPE)
-  const errorType = types[Math.floor(Math.random() * types.length)]
+  const errorType = forcedType && types.includes(forcedType)
+    ? forcedType
+    : types[Math.floor(Math.random() * types.length)]
   const entries = template.entries.map((e) => ({ ...e }))
 
   let errorIndex = -1

@@ -7,11 +7,11 @@
 
 | 组件 | 路径 / 版本 |
 | --- | --- |
-| JDK 17 | `C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot`（已设 `JAVA_HOME` 用户变量） |
+| JDK 21（Capacitor 8 要求） | 建议路径 `C:\Program Files\Microsoft\jdk-21`，并设置 `JAVA_HOME` 用户变量 |
 | Android SDK | `C:\Users\jacking\Android\Sdk`（已设 `ANDROID_HOME` / `ANDROID_SDK_ROOT`） |
 | cmdline-tools | `...\Sdk\cmdline-tools\latest` |
 | platform-tools | `...\Sdk\platform-tools`（adb 已加入 PATH） |
-| 已装包 | `platform-tools`、`platforms;android-34`、`build-tools;34.0.0` |
+| 已装包 | `platform-tools`、`platforms;android-36`、`build-tools;36.0.0` |
 | 签名 keystore | `C:\Users\jacking\Android\keystore\accounting-release.keystore`（alias: `accounting`） |
 
 > 构建用 Gradle 8.2.1 已替换为**腾讯云镜像**（`gradle-wrapper.properties` 中
@@ -20,17 +20,17 @@
 
 ## 环境安装步骤（供在其他机器复现）
 
-1. 安装 JDK 17（如 `choco install microsoft-openjdk17 -y`，需管理员）
+1. 安装 JDK 21（Capacitor 8 要求，如 `choco install microsoft-openjdk21 -y`，需管理员）
 2. 设置 `JAVA_HOME` 指向 JDK 根目录，并把 `%JAVA_HOME%\bin` 加入 PATH
 3. 下载 Android command-line tools 解压到 `<Sdk>\cmdline-tools\latest`
-4. 用 `sdkmanager` 安装：`platform-tools`、`platforms;android-34`、`build-tools;34.0.0`
+4. 用 `sdkmanager` 安装：`platform-tools`、`platforms;android-36`、`build-tools;36.0.0`
 5. 生成签名 keystore：`keytool -genkeypair -v -keystore <keystore> -keyalg RSA -keysize 2048 -validity 10000 -alias accounting`
 
 ## 构建签名 APK
 
 ```bash
 # 设置环境变量（签名信息，默认已写在 build.gradle 的回退值里）
-$env:JAVA_HOME="C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot"
+$env:JAVA_HOME="C:\Program Files\Microsoft\jdk-21"
 $env:ANDROID_HOME="C:\Users\jacking\Android\Sdk"
 $env:ANDROID_KEYSTORE_PATH="C:\Users\jacking\Android\keystore\accounting-release.keystore"
 $env:ANDROID_KEYSTORE_PASSWORD="android123"

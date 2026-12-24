@@ -3,7 +3,7 @@
  * 同步多端版本号：
  *   node scripts/sync-version.mjs            # 以 package.json 为准同步其它文件
  *   node scripts/sync-version.mjs 2.0.6      # 先改 package.json 再同步
- * 同步目标：package.json / package-lock.json / src-tauri/tauri.conf.json
+ * 同步目标：package.json / package-lock.json / src-tauri/tauri.conf.json / android/app/build.gradle
  */
 import fs from 'node:fs'
 
@@ -12,6 +12,7 @@ const files = {
   pkg: 'package.json',
   lock: 'package-lock.json',
   tauri: 'src-tauri/tauri.conf.json',
+  android: 'android/app/build.gradle',
 }
 
 const pkgRaw = fs.readFileSync(files.pkg, 'utf8')
@@ -45,6 +46,18 @@ const tauriNext = tauriRaw.replace(/("version"\s*:\s*")[^"]+(")/, `$1${target}$2
 if (tauriNext !== tauriRaw) {
   fs.writeFileSync(files.tauri, tauriNext)
   console.log(`[sync-version] src-tauri/tauri.conf.json -> ${target}`)
+}
+
+// android/app/build.gradle（versionName + versionCode：major*100 + minor*10 + patch）
+const [maj, min, pat] = target.split(/[.-]/).slice(0, 3).map((n) => parseInt(n, 10) || 0)
+const versionCode = maj * 100 + min * 10 + pat
+const androidRaw = fs.readFileSync(files.android, 'utf8')
+const androidNext = androidRaw
+  .replace(/(versionCode\s+)\d+/, `$1${versionCode}`)
+  .replace(/(versionName\s+")[^"]+(")/, `$1${target}$2`)
+if (androidNext !== androidRaw) {
+  fs.writeFileSync(files.android, androidNext)
+  console.log(`[sync-version] android/app/build.gradle -> ${target} (versionCode ${versionCode})`)
 }
 
 console.log(`[sync-version] OK: ${target}`)

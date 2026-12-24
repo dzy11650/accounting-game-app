@@ -14,7 +14,7 @@ export function resolveOptions(step, sim) {
     try {
       const result = o(sim)
       return Array.isArray(result) ? result : []
-    } catch (e) {
+    } catch {
       return []
     }
   }

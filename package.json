@@ -1,7 +1,7 @@
 {
   "name": "accounting-game-app",
   "private": true,
-  "version": "2.1.0",
+  "version": "3.0.0",
   "type": "module",
   "description": "面向零基础人员的会计入门教学App，融入游戏化元素",
   "main": "electron/main.js",
@@ -26,22 +26,23 @@
     "test:coverage": "node --test --experimental-test-coverage src/__tests__/*.test.js src/lib/*.test.js"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.4",
-    "@capacitor/cli": "^6.2.4",
-    "@capacitor/core": "^6.2.4",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.6"
+    "@capacitor/android": "^8.7.2",
+    "@capacitor/cli": "^8.7.2",
+    "@capacitor/core": "^8.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@tauri-apps/cli": "^2.13.1",
-    "@vitejs/plugin-react": "^4.3.1",
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8",
-    "eslint": "^8.57.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
-    "globals": "^17.13.0",
-    "vite": "^5.4.8",
+    "globals": "^17.15.1",
+    "vite": "^8.4.5",
     "vite-plugin-pwa": "^2.0.0"
   },
   "allowScripts": {
@@ -63,9 +64,7 @@
         "nsis",
         "dir",
         "portable"
-      ],
-      "sign": false,
-      "icon": null
+      ]
     },
     "portable": {
       "artifactName": "kjxdj-electron-${version}-portable.exe"
@@ -79,6 +78,6 @@
     "artifactName": "kjxdj-electron-${version}-portable"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   }
 }

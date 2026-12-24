@@ -56,7 +56,6 @@ function RadarChart({ scores }) {
 export default function ResultCard({ result, sim, onRestart, shareContext, onHome }) {
   const navigate = useNavigate()
   const [shareMsg, setShareMsg] = useState('')
-  const [duPontOpen, setDuPontOpen] = useState(false)
 
   if (!result) return null
 

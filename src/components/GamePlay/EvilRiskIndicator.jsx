@@ -32,10 +32,7 @@ export default function EvilRiskIndicator({ sim }) {
   if (!sim || sim.evilCount === 0) return null
 
   const wageDiscontent = sim.wageDiscontent || 0
-  const strikeRisk = Math.min(1, wageDiscontent / 100)
-
   const taxAdjusts = sim.taxAdjusts || 0
-  const taxOwed = sim.taxOwed || 0
   // 与 engine.taxAudit 一致：取 max(调账概率, 拖欠概率)，各自封顶
   const adjustP = Math.min(0.6, 0.08 * taxAdjusts)
   const oweP = Math.min(0.5, 0.06 * (sim.skippedTaxMonths || 0))

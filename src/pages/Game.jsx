@@ -7,15 +7,15 @@ import {
   createCompany, applyBusiness, monthEnd, buildReports, isBankrupt,
   recordVoucher, settleErrors, applyAdjust, loseLife, DIFFICULTY,
   applyFunding, applyExpand, applyTaxType, vatOnSale, vatOnPurchase,
-  maybeForceGeneral, applyInvest, settleTax, declareDividend, TAX, TAX_PLANS,
-  liabilityTotal, operatingRevenue, MOOD_LABEL, rollYearMood, moodFactor, evilAct, fmtW,
+  maybeForceGeneral, applyInvest, settleTax, declareDividend, TAX,
+  MOOD_LABEL, rollYearMood, moodFactor, evilAct, fmtW,
   wageEfficiency, resolveStrike, evilSalary, evilTaxAdjust, evilTaxOwe,
   genOrder, fulfillOrder, trackChoice, decisionInsights, endOfMonthExtras,
-  scoreMetrics, overallStars, MILESTONES, checkMilestones,
-  analyzeDecision, financialSnapshot, complianceNow, checkProcessBadges,
-  vatOnPurchaseForFactory, expenseRnD, capitalizeRnD, amortizeRnD, ipoFunding,
+  scoreMetrics, overallStars, MILESTONES,
+  analyzeDecision, checkProcessBadges,
+  vatOnPurchaseForFactory, expenseRnD, capitalizeRnD, amortizeRnD, ipoFunding, startRdProject,
   pickCompanySpecialEvent, applyCompanySpecialEvent, resolveOptions,
-  buildMarketPanel, updateMarketShare,
+  updateMarketShare,
 } from '../lib/engine.js'
 import { pickTalents, applyTalent } from '../data/talents.js'
 import TalentPicker from '../components/GameStart/TalentPicker.jsx'
@@ -222,7 +222,6 @@ function Game() {
       const monthlyRent = +(grossMonthly * (1 - discount)).toFixed(1)
       const deposit = +grossMonthly.toFixed(1)
       const prepaid = +(monthlyRent * months).toFixed(1)
-      const totalOut = +(deposit + prepaid).toFixed(1)
       s.choices.rentMonths = months
       s.choices.rentDiscount = discount
       desc = `付押金¥${deposit}万 + 预付房租${months}个月¥${prepaid}万${discount ? `（享${Math.round(discount * 100)}%折扣）` : ''}`
@@ -398,10 +397,8 @@ function Game() {
     if (a.type === 'monthEnd') { doMonthEnd(s); return { handled: true, selfContained: true } }
     if (a.type === 'tax') {
       let plans = a.plans || []
-      let skippedRnd = false
       if (plans.includes('rndDeduction') && co.id !== 'tech') {
         plans = plans.filter((p) => p !== 'rndDeduction')
-        skippedRnd = true
         setKnowledgeCard({
           title: '💡 研发费用加计扣除',
           content: `「研发费用加计扣除」是国家对科技型企业的税收优惠政策：每花 1 元研发，税前可扣除 2 元。${co.name}作为${co.id === 'retail' ? '连锁零售' : '工厂'}企业，没有研发活动，因此不适用此政策。只有选择「科技公司」时才能享受这项红利。`,
@@ -811,7 +808,7 @@ const clone = (s) => {
       // co 字段是外部数据（含函数），保持原始引用
       result.co = s.co
       return result
-    } catch (e) {
+    } catch {
       // structuredClone 因含函数而失败，走递归拷贝
     }
   }
@@ -820,7 +817,7 @@ const clone = (s) => {
     // 递归拷贝同样丢失了 co 里的函数，恢复原始引用
     result.co = s.co
     return result
-  } catch (e) {
+  } catch {
     // 最后兜底：JSON 会丢失函数，需恢复 co 引用
     const result = JSON.parse(JSON.stringify(s))
     result.co = s.co
@@ -1059,9 +1056,9 @@ const clone = (s) => {
               ✅ 当前为「一般纳税人」，增值税率 13%，进货进项税可抵扣销项税。
             </div>
           )}
-          <div style={{ fontWeight: 700, marginBottom: 4 }}>📥 本月销售（可多次成交，做完再"完成本月销售"）</div>
+          <div style={{ fontWeight: 700, marginBottom: 4 }}>📥 本月销售（可多次成交，做完再“完成本月销售”）</div>
           <div style={{ fontSize: 12, color: 'var(--text-soft)', marginBottom: 8 }}>
-            本月已做 <b>{sim.salesThisMonth || 0}</b> 笔销售。可反复点"卖货收款"多做几笔，或挑订单接单。
+            本月已做 <b>{sim.salesThisMonth || 0}</b> 笔销售。可反复点“卖货收款”多做几笔，或挑订单接单。
           </div>
           {monthOrders.length > 0 && (
             <>

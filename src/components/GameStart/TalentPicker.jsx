@@ -32,7 +32,6 @@ export default function TalentPicker({ picks, onSelect, onSkip, title, subtitle 
           const rs = RARITY_STYLE[t.rarity] || RARITY_STYLE.common
           const openState = openLearn[t.id]
           const open = typeof openState === 'boolean' ? openState : false
-          const setOpen = (v) => setOpenLearn((o) => ({ ...o, [t.id]: typeof v === 'function' ? v(open) : v }))
           return (
             <div key={t.id} style={{ border: rs.border, borderRadius: 12, padding: '12px 14px', background: '#fff' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

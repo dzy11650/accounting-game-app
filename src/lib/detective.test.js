@@ -37,11 +37,7 @@ const BASE_TEMPLATE = {
 
 describe('injectError', () => {
   test('AMOUNT 类型：篡改金额且借贷不平衡', () => {
-    let result
-    for (let i = 0; i < 20; i++) {
-      result = injectError(BASE_TEMPLATE)
-      if (result.errorType === ERROR_TYPE.AMOUNT) break
-    }
+    const result = injectError(BASE_TEMPLATE, ERROR_TYPE.AMOUNT)
     assert.equal(result.errorType, ERROR_TYPE.AMOUNT)
     assert.ok(result.errorIndex >= 0)
     const original = BASE_TEMPLATE.entries[result.errorIndex].amount
@@ -54,11 +50,7 @@ describe('injectError', () => {
   })
 
   test('ACCOUNT 类型：替换科目', () => {
-    let result
-    for (let i = 0; i < 20; i++) {
-      result = injectError(BASE_TEMPLATE)
-      if (result.errorType === ERROR_TYPE.ACCOUNT) break
-    }
+    const result = injectError(BASE_TEMPLATE, ERROR_TYPE.ACCOUNT)
     assert.equal(result.errorType, ERROR_TYPE.ACCOUNT)
     const origAccount = BASE_TEMPLATE.entries[result.errorIndex].account
     const newAccount = result.wrong[result.errorIndex].account
@@ -66,11 +58,7 @@ describe('injectError', () => {
   })
 
   test('DIRECTION 类型：借贷方向颠倒', () => {
-    let result
-    for (let i = 0; i < 20; i++) {
-      result = injectError(BASE_TEMPLATE)
-      if (result.errorType === ERROR_TYPE.DIRECTION) break
-    }
+    const result = injectError(BASE_TEMPLATE, ERROR_TYPE.DIRECTION)
     assert.equal(result.errorType, ERROR_TYPE.DIRECTION)
     assert.equal(result.errorIndex, -1)
     // 借方数量应等于原贷方数量
@@ -80,11 +68,7 @@ describe('injectError', () => {
   })
 
   test('CATEGORY 类型：科目类别改变，含提示和解释', () => {
-    let result
-    for (let i = 0; i < 20; i++) {
-      result = injectError(BASE_TEMPLATE)
-      if (result.errorType === ERROR_TYPE.CATEGORY) break
-    }
+    const result = injectError(BASE_TEMPLATE, ERROR_TYPE.CATEGORY)
     assert.equal(result.errorType, ERROR_TYPE.CATEGORY)
     assert.ok(result.hint)
     assert.ok(result.explanation)

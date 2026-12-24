@@ -143,7 +143,7 @@ export default function Me() {
             </div>
           ))}
           <div style={{ fontSize: 11, color: 'var(--text-soft)', marginTop: 6, lineHeight: 1.6 }}>
-            提示：用不同公司类型、不同纳税人身份或出资方式多开几局，对比哪种组合最赚钱——这就是"平行经营"的乐趣。
+            提示：用不同公司类型、不同纳税人身份或出资方式多开几局，对比哪种组合最赚钱——这就是“平行经营”的乐趣。
           </div>
         </div>
       )}

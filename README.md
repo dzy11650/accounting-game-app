@@ -17,15 +17,15 @@
 - 📱 **移动端优先**：针对手机屏幕优化，支持安全区（刘海屏 / 手势条）适配
 - 💡 **零基础友好**：无需任何会计背景，从最基础的概念讲起
 - 🧩 **模块化内容**：会计基础、记账、凭证、报表等模块逐步解锁
-- 📲 **离线可用（PWA）**：支持添加到主屏幕与离线打开，无网络也能继续学习
+- 📲 **离线可用（PWA）**：支持添加到主屏幕与离线打开，无网络也能继续学习（新版本缓存需关闭所有页面后重新打开生效）
 
 ## 技术栈
 
-- **前端**：React 18 + Vite + React Router（HashRouter）；支持 PWA 离线缓存
+- **前端**：React 19 + Vite 8 + React Router 7（HashRouter）；支持 PWA 离线缓存
 - **状态管理**：Zustand
 - **样式**：纯 CSS（`src/styles`）
 - **桌面端**：Electron / Tauri（窗口 420×780 竖屏）
-- **安卓端**：Capacitor 6 包装为原生 App（`com.accounting.game`）
+- **安卓端**：Capacitor 8 包装为原生 App（`com.accounting.game`）
 
 ## 目录结构
 
@@ -35,12 +35,14 @@ electron/          Electron 桌面版封装
 src-tauri/         Tauri 桌面版工程
 android/           Capacitor 安卓原生工程（由 cap sync 生成）
 dist/              vite build 产物（Capacitor 会拷贝进 android 资源）
-capacitor.config.ts  Capacitor 配置
+capacitor.config.json  Capacitor 配置
 ```
 
 ## 快速开始
 
 ```bash
+# 环境要求：Node.js >= 22.13（见 .nvmrc）
+
 # 安装依赖
 npm install
 
@@ -53,7 +55,7 @@ npm run lint
 npm run test:coverage
 
 # 同步多端版本号（package.json / package-lock.json / tauri.conf.json）
-npm run sync-version -- 2.1.0
+npm run sync-version -- 3.0.0
 ```
 
 ## 构建各平台
@@ -81,7 +83,7 @@ npm run tauri build      # 打包原生安装包（需要 Rust 工具链）
 
 ### 安卓端（Capacitor）
 
-安卓工程已生成在 `android/`，并已完成本机环境配置（JDK 17 + Android SDK + 签名 keystore）。
+安卓工程已生成在 `android/`（Capacitor 8 模板，compileSdk 36 / minSdk 24），CI 使用 JDK 21 + Android SDK 36，本地构建需要 JDK 21 与签名 keystore。
 
 ```bash
 # 1. 更新 Web 内容并同步到安卓工程
@@ -101,7 +103,7 @@ cd android
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `JAVA_HOME` | JDK 17 路径 | `C:\Program Files\Microsoft\jdk-17.0.20.8-hotspot` |
+| `JAVA_HOME` | JDK 21 路径 | `C:\Program Files\Microsoft\jdk-21` |
 | `ANDROID_HOME` | Android SDK 路径 | `C:\Users\jacking\Android\Sdk` |
 | `ANDROID_KEYSTORE_PATH` | 签名 keystore 路径 | `C:\Users\jacking\Android\keystore\accounting-release.keystore` |
 | `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 | `android123` |
@@ -112,7 +114,7 @@ cd android
 
 | 项目 | 版本来源 | 说明 |
 | --- | --- | --- |
-| Web / npm 包 | `package.json` 的 `version` | 当前 `2.1.0`；推送到 master 后 Pages 自动部署最新提交，可能领先于安装包版本 |
+| Web / npm 包 | `package.json` 的 `version` | 当前 `3.0.0`；推送到 master 后 Pages 自动部署最新提交，可能领先于安装包版本 |
 | Gitee 安装包 | 下方下载表 | 最新 `2.0.4`（2.0.5 起仅 Web 端与工程更新，未重打安装包） |
 | Tauri 桌面端 | `src-tauri/tauri.conf.json` | 通过 `npm run sync-version` 与 `package.json` 保持同步 |
 
@@ -153,6 +155,16 @@ cd android
 > Tauri 安装版 / 便携版使用中文文件名，下载时若浏览器提示请正常保存，安装后在开始菜单 / 桌面快捷方式启动。
 >
 > ⚠️ Windows 安装包暂未做代码签名，首次运行若遇 SmartScreen 提示「请在打开前确保信任」，请点击「更多信息」→「仍要运行」即可正常启动（并非病毒，详见 Release 说明）。
+
+### v3.0.0 更新内容（大版本依赖升级）
+- ⚛️ **React 18 → 19、react-dom 19、react-router-dom 6 → 7**：保持 HashRouter；全部路由渲染冒烟、7 路由 axe 无障碍审计 0 违规、双路径 PWA 离线回归均通过。
+- ⚡ **Vite 5 → 8、@vitejs/plugin-react 4 → 6**：构建产物正常，PWA 预缓存 11 项（约 466 KiB）。
+- 🧹 **ESLint 8 → 9（flat config）**：迁移到 `eslint.config.js`（@eslint/js 9 + eslint-plugin-react 7.37.5），保持 0 error 0 warning；升级同时暴露并修复 `startRdProject` 未导入的真实 bug，以及 22 条历史未用变量 / 空 catch 警告。
+- 🧪 **修复测试随机失败**：`injectError` 支持 `forcedType`，detective 测试不再随机空转（连续 10 次全绿）。
+- 🖥️ **Electron 33 → 45、electron-builder 25 → 26**：移除已废弃的 `win.sign` / `win.icon` 配置，electron-builder 配置校验通过。
+- 📱 **Capacitor 6 → 8（8.7.2）**：`capacitor.config.ts` 改为 `capacitor.config.json`（Capacitor 8 需安装 TypeScript 才能加载 `.ts`）；Android 模板迁移到 Capacitor 8（compileSdk/targetSdk 36、minSdk 24、AGP 8.13、Gradle 8.14.3、Java 21、configChanges 补齐），CI 安卓构建改用 JDK 21 + SDK 36。
+- 🔁 **版本与工具链**：`sync-version` 扩展同步 `android/app/build.gradle`（versionName 3.0.0 / versionCode 300）；`engines.node >=22.13.0`、`.nvmrc` 改为 22，所有 workflow 升级到 Node 22。
+- ℹ️ **版本边界说明**：ESLint 保持 9.39.5（eslint-plugin-react 7.37.5 的 peer 上限为 9.7，暂不能升 ESLint 10）；Capacitor 保持 8.7.2（9.x 要求 Node >=24）。
 
 ### v2.1.0 更新内容（PWA 离线 + 无障碍 + 覆盖率基线）
 - 📲 **PWA 离线支持**：接入 `vite-plugin-pwa`，新增 manifest、192/512/maskable 图标与 service worker 预缓存；同时兼容 GitHub Pages 子路径与 Cloudflare Pages 根路径，已验证断网后可正常打开。

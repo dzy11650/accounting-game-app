@@ -23,7 +23,6 @@ export default function ReportView({ report }) {
     if (report.type === 'income') {
       const net = report.rows.find((r) => r.item === '净利润')
       const revenue = report.rows.find((r) => r.item === '营业收入')
-      const expense = report.rows.find((r) => r.item === '减：所得税费用')
       // 净利润以 buildReports 计算值为准（已含收入-各项费用-所得税）
       const profit = net ? net.value : 0
       const rev = revenue ? revenue.value : 0
