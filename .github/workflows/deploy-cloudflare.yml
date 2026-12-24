@@ -3,9 +3,13 @@ name: Deploy to Cloudflare Pages
 on:
   push:
     branches: [master]
+    # 修改 paths 时同步检查 build-android.yml / build-windows.yml / deploy-github-pages.yml
     paths:
       - 'src/**'
+      - 'public/**'
+      - 'index.html'
       - 'package.json'
+      - 'package-lock.json'
       - 'vite.config.js'
       - '.github/workflows/deploy-cloudflare.yml'
   workflow_dispatch:

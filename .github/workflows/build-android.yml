@@ -4,10 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [ main, master ]
+    # 修改 paths 时同步检查 build-windows.yml / deploy-*.yml
     paths:
       - 'src/**'
+      - 'public/**'
+      - 'index.html'
       - 'package.json'
       - 'package-lock.json'
+      - 'capacitor.config.ts'
       - 'android/**'
       - '.github/workflows/build-android.yml'
 
@@ -55,6 +59,6 @@ jobs:
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: accounting-game-apk-v2.0.4
+          name: accounting-game-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

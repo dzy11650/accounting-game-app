@@ -158,6 +158,7 @@ const RIVAL_POOL = {
 }
 
 // 初始化市场竞争数据
+// eslint-disable-next-line no-unused-vars -- diffId 预留给后续按难度调整市场竞争强度
 export function initMarketData(companyId, diffId = 'easy') {
   const pool = RIVAL_POOL[companyId] || RIVAL_POOL.shop
   const rivalCount = 2 + (Math.random() < 0.5 ? 1 : 0) // 2 或 3 个对手
@@ -745,7 +746,7 @@ export function settleOtherIncome(state) {
   }
 }
 
-export function monthEnd(state, opts = {}) {
+export function monthEnd(state) {
   const co = state.co
   const m = state.month + 1
   state.month = m
@@ -1918,7 +1919,6 @@ export function analyzeDecision(before, after, action, ctx = {}) {
   // 针对分支的专项解读
   let focus = ''
   if (type === 'sale') {
-    const gp = snapAfter.revenue > 0 ? Math.max(0, (snapAfter.netProfit)) : 0
     focus = `本次销售形成营收，现金与利润同步累积；毛利率取决于（售价-采购成本）结构。持续放量可摊薄固定费用。`
   } else if (type === 'purchase') {
     focus = `进货以现金/应付换取存货，短期占用${dCash < 0 ? '现金' : '资金'}但不立即影响利润，待销售结转成本时才体现毛利。注意存货积压会拖累周转。`
@@ -1977,10 +1977,8 @@ export function analyzeDecision(before, after, action, ctx = {}) {
  * IPO 发行股票：借银行存款，贷股本+资本公积-股本溢价
  * @param {object} state 游戏状态
  * @param {number} totalAmount 募资总额（万元）
- * @param {number} faceValuePerShare 每股面值（元），默认1元
- * @param {number} shares 发行股数（万股）
  */
-export function ipoFunding(state, totalAmount, faceValuePerShare = 1, shares = 100) {
+export function ipoFunding(state, totalAmount) {
   const co = state.co
   if (!co || co.id !== 'listed') return null
   
@@ -2111,7 +2109,6 @@ export function pickCompanySpecialEvent(state) {
  * 处理公司专属事件的会计分录
  */
 export function applyCompanySpecialEvent(state, choice) {
-  const coId = state.co?.id
   const action = choice?.action
   
   if (!action) return { success: false, message: '未选择操作' }

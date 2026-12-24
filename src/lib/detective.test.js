@@ -1,7 +1,7 @@
 /**
  * 财务侦探玩法 — 单元测试（Node.js node --test 格式）
  */
-import { describe, test, before, after } from 'node:test'
+import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
 // 手动 import（ESM 动态导入）

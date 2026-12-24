@@ -6,6 +6,11 @@
 
 一个面向初学者的会计教学应用，通过情景化关卡（记账、凭证、报表、成本等）把枯燥的会计知识变成可互动的小游戏。
 
+## 在线体验
+
+- GitHub Pages：https://dzy11650.github.io/accounting-game-app/
+- Cloudflare Pages：https://accounting-game-597.pages.dev/
+
 ## 特性
 
 - 🎮 **闯关式学习**：把会计知识点拆成有趣的小关卡，边玩边学
@@ -40,6 +45,14 @@ npm install
 
 # 本地开发（Web）
 npm run dev
+
+# 测试 / 代码检查 / 覆盖率基线
+npm test
+npm run lint
+npm run test:coverage
+
+# 同步多端版本号（package.json / package-lock.json / tauri.conf.json）
+npm run sync-version -- 2.0.6
 ```
 
 ## 构建各平台
@@ -94,6 +107,14 @@ cd android
 | `ANDROID_KEY_ALIAS` | 密钥别名 | `accounting` |
 | `ANDROID_KEY_PASSWORD` | 密钥密码 | `android123` |
 
+## 版本说明
+
+| 项目 | 版本来源 | 说明 |
+| --- | --- | --- |
+| Web / npm 包 | `package.json` 的 `version` | 当前 `2.0.6`；推送到 master 后 Pages 自动部署最新提交，可能领先于安装包版本 |
+| Gitee 安装包 | 下方下载表 | 最新 `2.0.4`（2.0.5 / 2.0.6 仅 Web 端与工程更新，未重打安装包） |
+| Tauri 桌面端 | `src-tauri/tauri.conf.json` | 通过 `npm run sync-version` 与 `package.json` 保持同步 |
+
 ## 下载安装包
 
 已打包好的各平台安装包可在 Gitee Releases 下载（无需自行构建）：
@@ -107,7 +128,7 @@ cd android
 
 > 上述安装包均已包含 v2.0.4 全部 bug 修复（非科技公司税务卡死、邪道·不发工资 `evilSalary` 崩溃等），直接下载即为最新正确版本，无需再区分「修复版」。
 
-> 说明：**v2.0.5 为 Web 端修复版本**（前端加固与 CI/部署修复），未重新构建桌面端 / 安卓安装包；上表安装包仍为 v2.0.4，可正常使用。
+> 说明：**v2.0.5 / v2.0.6 为 Web 端与工程配置更新**（前端加固、CI/部署修复、脚本与依赖维护），未重新构建桌面端 / 安卓安装包；上表安装包仍为 v2.0.4，可正常使用。
 
 ## 存档系统
 
@@ -127,10 +148,19 @@ cd android
 
 > 所有安装包发布于 Release **[v2.0.4](https://gitee.com/dzy11650/accounting-game-app/releases/tag/v2.0.4)**。
 
-> v2.0.5 为 Web 端修复，未在 Gitee 发布新安装包；安装包最新仍为 v2.0.4。
+> v2.0.5 / v2.0.6 为 Web 端与工程更新，未在 Gitee 发布新安装包；安装包最新仍为 v2.0.4。
 > Tauri 安装版 / 便携版使用中文文件名，下载时若浏览器提示请正常保存，安装后在开始菜单 / 桌面快捷方式启动。
 >
 > ⚠️ Windows 安装包暂未做代码签名，首次运行若遇 SmartScreen 提示「请在打开前确保信任」，请点击「更多信息」→「仍要运行」即可正常启动（并非病毒，详见 Release 说明）。
+
+### v2.0.6 更新内容（工程维护与体验完善）
+- ✅ **测试范围补齐**：`src/lib/detective.test.js` 纳入 `npm test` 与 CI（新增 12 项用例）；新增 `npm run test:coverage` 覆盖率基线命令。
+- 🧰 **README 与脚本对齐**：新增 `electron:dev`、`electron:build` 别名；`android:build` 现在会先执行 `vite build` 再 `cap sync android`。
+- 🔁 **多端版本同步**：新增 `scripts/sync-version.mjs`，同步 `package.json`、`package-lock.json`、`src-tauri/tauri.conf.json`（Tauri 版本 2.0.4 → 2.0.6）。
+- 🚀 **CI 与发版**：补齐各 workflow 的 paths 过滤；新增 Dependabot 与 tag 触发的 Release Draft 工作流（创建草稿 Release 并附加 Web/APK/Windows 便携产物）。
+- 🧹 **ESLint 清零**：11 条 unused-vars warning 全部清理，现为 0 error 0 warning。
+- ⬆️ **小版本依赖更新**：`@capacitor/*` 6.2.4、`react-router-dom` 6.30.6、`@tauri-apps/cli` 2.13.1；`package.json` 声明 Node `>=20` 并新增 `.nvmrc`。
+- 📖 **README 完善**：新增在线体验入口与版本对应关系说明。
 
 ### v2.0.5 更新内容（Web 端修复与部署加固）
 - 🐛 修复 Cloudflare Pages 根路径部署下 JS/CSS/favicon 404：Vite `base` 改为 `'./'`，同时兼容 GitHub Pages 子路径。

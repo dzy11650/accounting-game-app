@@ -206,7 +206,6 @@ test('dualSupplier: 原料涨价影响减半（0.2 → 0.1）', () => {
   const s = E.createCompany('shop', 'hard', 'milktea')
   T.applyTalent(s, T.TALENTS.find(t => t.id === 'dualSupplier'))
   s.eventBuff = {}
-  const ev = T === undefined ? null : null
   // 直接调 RANDOM_EVENTS materialSpike effect
   E.RANDOM_EVENTS.find(e => e.id === 'materialSpike').effect(s)
   assert.equal(s.eventBuff.purchaseUp, 0.1)

@@ -184,7 +184,6 @@ export const STORY = [
             const pn = s?.projectName || ''
             return `车间主任：原材料已入库，现在要"领料生产"——把原材料投入生产线，成本进入"生产成本"。${pid ? `(${pe}${pn})` : ''}`
           }
-          const cn = s?.co?.name || '公司'
           const pid = s?.projectId
           const cid = s?.co?.id
           const pe = s?.projectEmoji || ''
@@ -464,7 +463,6 @@ export const STORY = [
       },
       {
         npc: (s) => {
-          const cn = s?.co?.name || '公司'
           const pid = s?.projectId
           const cid = s?.co?.id
           const pe = s?.projectEmoji || ''
