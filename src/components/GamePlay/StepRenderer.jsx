@@ -64,7 +64,7 @@ export default function StepRenderer({
             <span className="opt-key">{i + 1}</span>
             <span>{opt.label}</span>
             {opt.recommended && !diff?.selfEntry && (
-              <span className="chip" style={{ marginLeft: 'auto', background: 'var(--gold)', color: '#fff' }}>💡推荐</span>
+              <span className="chip" style={{ marginLeft: 'auto', background: 'var(--gold)', color: '#3D3A4B' }}>💡推荐</span>
             )}
           </div>
         ))}

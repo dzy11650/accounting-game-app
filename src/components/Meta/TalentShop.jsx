@@ -28,7 +28,7 @@ export default function TalentShop() {
     <div className="card">
       <div className="flex between center" style={{ marginBottom: 10 }}>
         <div style={{ fontWeight: 800, fontSize: 15 }}>🛒 天赋商店（局外）</div>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold)' }}>🪙 {state.coins}</div>
+        <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--gold-deep)' }}>🪙 {state.coins}</div>
       </div>
       <div style={{ fontSize: 12, color: 'var(--text-soft)', marginBottom: 10, lineHeight: 1.6 }}>
         用金币永久解锁天赋卡。解锁后，下局开局三选一中会<b>必出 1 张已解锁卡</b>。

@@ -11,7 +11,7 @@ export default function AdjustTask({ task, entryForm, setEntryForm, onSubmit }) 
   return (
     <div className="page fade-in">
       <div className="card" style={{ borderLeft: '5px solid var(--gold)' }}>
-        <div style={{ fontWeight: 800, color: 'var(--gold)' }}>🔧 调整分录任务</div>
+        <div style={{ fontWeight: 800, color: 'var(--gold-deep)' }}>🔧 调整分录任务</div>
         <div style={{ marginTop: 6 }}>业务：{task.desc}</div>
         <div style={{ fontSize: 12, color: 'var(--text-soft)', marginTop: 6 }}>
           你记成了：{task.wrong.map((e) => `${e.side === 'debit' ? '借' : '贷'}${e.account}${e.amount}`).join(' / ')}

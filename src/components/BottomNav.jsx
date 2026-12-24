@@ -11,7 +11,7 @@ const items = [
 
 export default function BottomNav() {
   return (
-    <nav className="bottom-nav">
+    <nav className="bottom-nav" aria-label="主导航">
       {items.map((it) => (
         <NavLink
           key={it.to}
@@ -19,7 +19,7 @@ export default function BottomNav() {
           end={it.end}
           className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
         >
-          <span className="emoji">{it.emoji}</span>
+          <span className="emoji" aria-hidden="true">{it.emoji}</span>
           <span>{it.label}</span>
         </NavLink>
       ))}

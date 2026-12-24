@@ -11,12 +11,12 @@
 
 // 6 族定义
 export const FAMILIES = {
-  revenue: { id: 'revenue', name: '💰 营收族', color: '#E5484D' },
-  cost: { id: 'cost', name: '🧾 成本族', color: '#F39C12' },
-  finance: { id: 'finance', name: '🏦 资金族', color: '#3498DB' },
-  resilience: { id: 'resilience', name: '🛡️ 韧性族', color: '#27AE60' },
+  revenue: { id: 'revenue', name: '💰 营收族', color: '#C0392B' },
+  cost: { id: 'cost', name: '🧾 成本族', color: '#9A6400' },
+  finance: { id: 'finance', name: '🏦 资金族', color: '#1A6FA8' },
+  resilience: { id: 'resilience', name: '🛡️ 韧性族', color: '#1E7B45' },
   info: { id: 'info', name: '📊 信息族', color: '#9B59B6' },
-  tax: { id: 'tax', name: '⚖️ 税务族', color: '#16A085' },
+  tax: { id: 'tax', name: '⚖️ 税务族', color: '#0B635C' },
 }
 
 // 羁绊定义（同族 2 张 + 跨族特殊 2 组）

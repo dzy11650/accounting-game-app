@@ -1092,7 +1092,7 @@ const clone = (s) => {
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
             <button className="btn" style={{ flex: 1, minWidth: 140 }} onClick={doSaleOnce}>🛒 卖货收款（再做一笔）</button>
-            <button className="btn" style={{ flex: 1, minWidth: 140, background: 'var(--gold)', color: '#fff' }} onClick={finishSaleMonth}>✅ 完成本月销售（{sim.salesThisMonth || 0}笔）</button>
+            <button className="btn" style={{ flex: 1, minWidth: 140, background: 'var(--gold)', color: '#3D3A4B' }} onClick={finishSaleMonth}>✅ 完成本月销售（{sim.salesThisMonth || 0}笔）</button>
           </div>
         </div>
       )}

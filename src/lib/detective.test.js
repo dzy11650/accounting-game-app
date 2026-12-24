@@ -173,7 +173,7 @@ describe('getErrorType helpers', () => {
   })
 
   test('getErrorTypeColor 返回正确颜色', () => {
-    assert.equal(getErrorTypeColor(ERROR_TYPE.AMOUNT), '#e74c3c')
-    assert.equal(getErrorTypeColor(ERROR_TYPE.ACCOUNT), '#3498db')
+    assert.equal(getErrorTypeColor(ERROR_TYPE.AMOUNT), '#C0392B')
+    assert.equal(getErrorTypeColor(ERROR_TYPE.ACCOUNT), '#1A6FA8')
   })
 })

@@ -79,7 +79,7 @@ export default function ReportView({ report }) {
           fontSize: 13,
           fontWeight: 700,
           background: balanced ? '#E4F8F1' : '#FFEDED',
-          color: balanced ? 'var(--accent-deep)' : '#FF6B6B',
+          color: balanced ? 'var(--accent-deep)' : 'var(--danger)',
         }}
       >
         {balanced ? '✅ 报表平衡，编制正确！' : '❌ 报表不平衡，请检查项目'}

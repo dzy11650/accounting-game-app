@@ -137,7 +137,7 @@ export default function Me() {
           {coCompare.map((r, i) => (
             <div key={i} style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr 0.8fr 0.8fr', alignItems: 'center', padding: '7px 6px', borderTop: i ? '1px solid var(--line)' : 'none', fontSize: 13 }}>
               <span>{CO_NAMES[r.coId] || r.coName}</span>
-              <span style={{ fontWeight: 700, color: (r.profit || 0) >= 0 ? 'var(--primary-deep)' : '#E5484D' }}>{r.profit >= 0 ? '+' : ''}{r.profit}</span>
+              <span style={{ fontWeight: 700, color: (r.profit || 0) >= 0 ? 'var(--primary-deep)' : 'var(--danger)' }}>{r.profit >= 0 ? '+' : ''}{r.profit}</span>
               <span>{'⭐'.repeat(r.stars || 0)}</span>
               <span>{r.months}月</span>
             </div>
@@ -149,7 +149,7 @@ export default function Me() {
       )}
 
       <button className="btn ghost mt12" onClick={() => navigate('/')}>🏠 回到首页</button>
-      <button className="btn ghost mt12" onClick={() => { if (confirm('确定重置所有进度？')) dispatch({ type: 'RESET' }) }} style={{ color: '#FF6B6B' }}>
+      <button className="btn ghost mt12" onClick={() => { if (confirm('确定重置所有进度？')) dispatch({ type: 'RESET' }) }} style={{ color: 'var(--danger)' }}>
         ♻️ 重置进度
       </button>
     </div>

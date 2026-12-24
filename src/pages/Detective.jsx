@@ -178,7 +178,7 @@ export default function Detective() {
             borderLeft: result.correct ? '5px solid var(--accent)' : '5px solid #FF6B6B',
           }}
         >
-          <div style={{ fontWeight: 800, fontSize: 16, color: result.correct ? 'var(--accent-deep)' : '#FF6B6B' }}>
+          <div style={{ fontWeight: 800, fontSize: 16, color: result.correct ? 'var(--accent-deep)' : 'var(--danger)' }}>
             {result.correct ? '✅ 答对了！' : '❌ 答错了'}
           </div>
           {!result.correct && result.hint && (

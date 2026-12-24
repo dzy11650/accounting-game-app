@@ -6,16 +6,16 @@
 import React from 'react'
 
 const STRIKE_RISK_LEVELS = [
-  { max: 20, label: '安全', color: '#27ae60', bg: '#E6F6EC' },
-  { max: 40, label: '低风险', color: '#f39c12', bg: '#FFF8E6' },
+  { max: 20, label: '安全', color: '#1E7B45', bg: '#E6F6EC' },
+  { max: 40, label: '低风险', color: '#9A6400', bg: '#FFF8E6' },
   { max: 60, label: '中风险', color: '#e67e22', bg: '#FDEBD0' },
   { max: 80, label: '高风险', color: '#e74c3c', bg: '#FDEDEC' },
   { max: 100, label: '极高', color: '#c0392b', bg: '#FADBD8' },
 ]
 
 const AUDIT_RISK_LEVELS = [
-  { max: 0.1, label: '安全', color: '#27ae60', bg: '#E6F6EC' },
-  { max: 0.3, label: '低风险', color: '#f39c12', bg: '#FFF8E6' },
+  { max: 0.1, label: '安全', color: '#1E7B45', bg: '#E6F6EC' },
+  { max: 0.3, label: '低风险', color: '#9A6400', bg: '#FFF8E6' },
   { max: 0.5, label: '中风险', color: '#e67e22', bg: '#FDEBD0' },
   { max: 0.7, label: '高风险', color: '#e74c3c', bg: '#FDEDEC' },
   { max: 1.0, label: ' imminent', color: '#c0392b', bg: '#FADBD8' },

@@ -336,5 +336,5 @@ export function getErrorTypeIcon(t) {
   return { AMOUNT: '💰', ACCOUNT: '📋', DIRECTION: '↔️', CATEGORY: '📁' }[t] || '❓'
 }
 export function getErrorTypeColor(t) {
-  return { AMOUNT: '#e74c3c', ACCOUNT: '#3498db', DIRECTION: '#9b59b6', CATEGORY: '#f39c12' }[t] || '#666'
+  return { AMOUNT: '#C0392B', ACCOUNT: '#1A6FA8', DIRECTION: '#7D3C98', CATEGORY: '#9A6400' }[t] || '#5A5A5A'
 }
