@@ -20,6 +20,7 @@ import {
 import { pickTalents, applyTalent } from '../data/talents.js'
 import TalentPicker from '../components/GameStart/TalentPicker.jsx'
 import { loadSave, writeSave, clearSave } from '../lib/save.js'
+import { rollContract, evaluateContract, summarizeContractHistory } from '../lib/contracts.js'
 import { GameRuntimeError } from '../lib/errors.js'
 import EntryAnimation from '../components/EntryAnimation.jsx'
 import Toast from '../components/Toast.jsx'
@@ -28,6 +29,7 @@ import CompanySelector from '../components/GameStart/CompanySelector.jsx'
 import ProjectSelector from '../components/GameStart/ProjectSelector.jsx'
 import LoadPrompt from '../components/GameStart/LoadPrompt.jsx'
 import GameStateBar from '../components/GamePlay/GameStateBar.jsx'
+import ContractCard from '../components/GamePlay/ContractCard.jsx'
 import StepRenderer from '../components/GamePlay/StepRenderer.jsx'
 import EvilRiskIndicator from '../components/GamePlay/EvilRiskIndicator.jsx'
 import AnalysisCard from '../components/GamePlay/AnalysisCard.jsx'
@@ -140,6 +142,7 @@ function Game() {
   const [pendingSpecial, setPendingSpecial] = useState(null)
   const [analysis, setAnalysis] = useState(null)
   const [wrongStreak, setWrongStreak] = useState(0)
+  const [correctStreak, setCorrectStreak] = useState(0)
   const [pendingTalent, setPendingTalent] = useState(null) // { picks, year, isNewGame? }
   const [knowledgeCard, setKnowledgeCard] = useState(null) // { title, content }
 
@@ -187,13 +190,28 @@ function Game() {
   }
 
   const resume = (save) => {
-    setSim(save.sim); setCoId(save.coId); setDiffId(save.diffId)
-    setChapterIdx(save.chapterIdx || 0); setStepIdx(save.stepIdx || 0)
+    const s = save.sim
+    const cIdx = save.chapterIdx || 0
+    // 旧存档兼容：持续经营章节补齐契约字段；若缺少当前契约则补发一张（不崩溃）
+    if (s && typeof s === 'object' && STORY[cIdx]?.id === 'continuing') {
+      if (!Array.isArray(s.contractHistory)) s.contractHistory = []
+      const cs = s.contractStats && typeof s.contractStats === 'object' ? s.contractStats : {}
+      s.contractStats = {
+        done: typeof cs.done === 'number' && Number.isFinite(cs.done) ? cs.done : 0,
+        total: typeof cs.total === 'number' && Number.isFinite(cs.total) ? cs.total : 0,
+      }
+      if (!s.contract && !save.ended && (save.stepIdx || 0) > 0) {
+        s.contract = rollContract(s)
+        persist(s, save.coId, save.diffId, cIdx, save.stepIdx || 0, false)
+      }
+    }
+    setSim(s); setCoId(save.coId); setDiffId(save.diffId)
+    setChapterIdx(cIdx); setStepIdx(save.stepIdx || 0)
     setReports(null); setShowHint(false)
     if (save.ended) { setEnded(true); setResult(save.result || null) }
     else setPhase('play')
     setSaved(null)
-    setLastEntries(save.sim?.ledger?.slice(-3))
+    setLastEntries(s?.ledger?.slice(-3))
   }
 
   const doBusiness = (s, action, overrideAmt) => {
@@ -227,10 +245,8 @@ function Game() {
       desc = `付押金¥${deposit}万 + 预付房租${months}个月¥${prepaid}万${discount ? `（享${Math.round(discount * 100)}%折扣）` : ''}`
       entries.push(...mk('预付账款', deposit, '银行存款', deposit, desc))
       entries.push(...mk('预付账款-房租', prepaid, '银行存款', prepaid, desc))
-      if (s.balances['预付账款-房租'] == null) s.balances['预付账款-房租'] = 0
-      s.balances['预付账款-房租'] = +(s.balances['预付账款-房租'] + prepaid).toFixed(2)
+      // 房租分录由下方 applyBusiness 统一过账，禁止在此手改 balances（避免双重过账）
       entries.push(...mk('管理费用-房租', monthlyRent, '预付账款-房租', monthlyRent, desc))
-      s.balances['预付账款-房租'] = +(s.balances['预付账款-房租'] - monthlyRent).toFixed(2)
       expected = entries
     } else if (action.type === 'fixed') {
       const total = +(s.balances['银行存款'] * action.ratio).toFixed(1)
@@ -469,13 +485,22 @@ function Game() {
         for (let i = 0; i < 3; i++) orders.push(genOrder(s, Math.random, { hitProduct: i === 0 }))
         s.monthOrders = orders
         setMonthOrders(orders)
+        // 月度经营契约：月初发放 1 张契约，随 writeSave 持久化
+        s.contractHistory = Array.isArray(s.contractHistory) ? s.contractHistory : []
+        const cs = s.contractStats && typeof s.contractStats === 'object' ? s.contractStats : {}
+        s.contractStats = {
+          done: typeof cs.done === 'number' && Number.isFinite(cs.done) ? cs.done : 0,
+          total: typeof cs.total === 'number' && Number.isFinite(cs.total) ? cs.total : 0,
+        }
+        s.contract = rollContract(s)
       } else {
         setMonthOrders([])
       }
       const back = 1
       setSim(s); setStepIdx(back); persist(s, coId, diffId, chapterIdx, back, false)
       const orderCount = (s.monthOrders || []).length
-      setToast(a.type === 'loopStart' ? `🚀 开始持续经营！本年行情：${MOOD_LABEL[s.yearMood]}（第1年）` : `⏭️ 进入第 ${s.month} 月经营（${MOOD_LABEL[s.yearMood] || '⛅'} 第${s.year || 1}年），本月 ${orderCount} 张订单待接`)
+      const contractTip = chapter.id === 'continuing' && s.contract ? `｜📋 本月契约：${s.contract.title}` : ''
+      setToast((a.type === 'loopStart' ? `🚀 开始持续经营！本年行情：${MOOD_LABEL[s.yearMood]}（第1年）` : `⏭️ 进入第 ${s.month} 月经营（${MOOD_LABEL[s.yearMood] || '⛅'} 第${s.year || 1}年），本月 ${orderCount} 张订单待接`) + contractTip)
       return { handled: true, selfContained: true }
     }
     if (a.type === 'close') {
@@ -606,10 +631,18 @@ function Game() {
       setSim(s)
       if (v.correct) {
         setWrongStreak(0)
-        setToast('✓ 分录正确！')
+        const nextStreak = correctStreak + 1
+        setCorrectStreak(nextStreak)
+        const comboMsg = nextStreak >= 5
+          ? `🔥 完美过账！连击 x${nextStreak}`
+          : nextStreak >= 2
+            ? `✓ 分录正确！连击 x${nextStreak}`
+            : '✓ 分录正确！'
+        setToast(comboMsg)
         setLastEntries(entries)
       } else {
         setWrongStreak((n) => n + 1)
+        setCorrectStreak(0)
         loseLife(s)
         setToast(diff.autoFix ? '记错啦，已自动修正' : `✗ 分录有误，扣 1 次容错（剩 ${s.lives}）`)
         setLastEntries(entries)
@@ -646,6 +679,33 @@ function Game() {
     }
     const settle = settleErrors(s)
     if (settle.fatal) { fail(s, s.failedReason); return }
+    // 月度经营契约：monthEnd + settleErrors 之后、nextStep 之前判定本月契约
+    let contractMsg = ''
+    if (chapter.id === 'continuing' && s.contract) {
+      const ev = evaluateContract(s.contract, s)
+      const record = {
+        ...s.contract,
+        status: ev.achieved ? 'achieved' : 'failed',
+        achieved: ev.achieved,
+        progress: ev.progress,
+        detail: ev.detail,
+      }
+      s.contractHistory = Array.isArray(s.contractHistory) ? s.contractHistory : []
+      s.contractHistory.push(record)
+      const summary = summarizeContractHistory(s.contractHistory)
+      s.contractStats = { done: summary.done, total: summary.total }
+      s.contract = { ...record }
+      const reward = s.contract.reward && typeof s.contract.reward === 'object' ? s.contract.reward : {}
+      if (ev.achieved) {
+        // 达成奖励仅发局外成长（金币/经验/局外经验），不走公司账，保持资产=负债+权益
+        if (reward.coins) dispatch({ type: 'ADD_COINS', amount: reward.coins })
+        if (reward.exp) dispatch({ type: 'ADD_EXP', amount: reward.exp })
+        if (reward.metaXp) dispatch({ type: 'ADD_META_XP', amount: reward.metaXp })
+        contractMsg = `🏅 契约达成「${s.contract.title}」：金币+${reward.coins || 0} 经验+${reward.exp || 0} 局外经验+${reward.metaXp || 0}`
+      } else {
+        contractMsg = `📝 契约未达成「${s.contract.title}」：${ev.detail}（不扣容错）`
+      }
+    }
     setSim(s)
     // 天赋系统：跨年（year+1）且已选 <3 张时，进入天赋补给
     const prevYear = sim.year || 1
@@ -659,6 +719,7 @@ function Game() {
     if (!s.monthSpecialEvent?.handled) {
       const special = pickCompanySpecialEvent(s)
       if (special) {
+        if (contractMsg) setToast(contractMsg)
         setPendingSpecial({ event: special, sim: clone(s) })
         return // 跳过 nextStep，等待玩家选择
       }
@@ -672,6 +733,7 @@ function Game() {
       msg += '；⚠️ 本月有凭证记错，需做调整分录修正！'
     }
     if (s.pendingBlowup) msg += `；${s.pendingBlowup}`
+    if (contractMsg) msg += `；${contractMsg}`
     setToast(msg)
     if (s.pendingBlowup) s.pendingBlowup = null
     setAnalysis(analyzeDecision(before, s, { type: 'monthEnd' }, { title: `第 ${s.month} 月结账体检` }))
@@ -736,6 +798,7 @@ function Game() {
     const ok = cash >= 0 && !s.failed
     const scores = scoreMetrics(s)
     const stars = overallStars(scores)
+    const contractSummary = summarizeContractHistory(Array.isArray(s.contractHistory) ? s.contractHistory : [])
     const res = {
       ok, stars,
       reason: ok ? `通关！净利润¥${fmtW(profit)}万 现金¥${fmtW(cash)}万` : '未达成通关条件',
@@ -743,6 +806,7 @@ function Game() {
       insights: decisionInsights(s),
       milestones: (s.reachedMilestones || []).map((id) => MILESTONES.find((m) => m.id === id)).filter(Boolean),
       ordersFulfilled: s.choices?.ordersFulfilled || 0,
+      contractStats: { done: contractSummary.done, total: contractSummary.total },
     }
     setResult(res)
     setEnded(true)
@@ -1003,6 +1067,17 @@ const clone = (s) => {
       )}
 
       <GameStateBar sim={sim} chapter={chapter} />
+
+      {chapter?.id === 'continuing' && sim && <ContractCard sim={sim} />}
+
+      {correctStreak >= 2 && (
+        <div className="card" role="status" style={{ padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FFF8E8', borderLeft: '4px solid var(--gold-deep)' }}>
+          <span style={{ fontWeight: 800, fontSize: 13, color: 'var(--gold-deep)' }}>
+            {correctStreak >= 5 ? '🔥 完美过账' : '✨ 分录连击'} x{correctStreak}
+          </span>
+          <span style={{ fontSize: 11, color: 'var(--text-soft)' }}>连续写对分录，保持住！</span>
+        </div>
+      )}
 
       {chapter?.loop && sim && sim.evilCount > 0 && (
         <EvilRiskIndicator sim={sim} />

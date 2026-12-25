@@ -18,6 +18,7 @@ export default function EntryForm({ form, setForm }) {
       <div className="flex gap8" style={{ marginBottom: 8 }}>
         <span style={{ fontWeight: 700, color: 'var(--primary-deep)', width: 30 }}>借</span>
         <select
+          aria-label="借方科目"
           value={form.dAcc}
           onChange={(e) => update('dAcc', e.target.value)}
           style={{ flex: 1, padding: 8, borderRadius: 8, border: '2px solid var(--line)' }}
@@ -27,6 +28,8 @@ export default function EntryForm({ form, setForm }) {
         </select>
         <input
           type="number"
+          inputMode="decimal"
+          aria-label="借方金额"
           value={form.dAmt}
           placeholder="金额"
           onChange={(e) => update('dAmt', e.target.value)}
@@ -36,6 +39,7 @@ export default function EntryForm({ form, setForm }) {
       <div className="flex gap8">
         <span style={{ fontWeight: 700, color: 'var(--accent-deep)', width: 30 }}>贷</span>
         <select
+          aria-label="贷方科目"
           value={form.cAcc}
           onChange={(e) => update('cAcc', e.target.value)}
           style={{ flex: 1, padding: 8, borderRadius: 8, border: '2px solid var(--line)' }}
@@ -45,6 +49,8 @@ export default function EntryForm({ form, setForm }) {
         </select>
         <input
           type="number"
+          inputMode="decimal"
+          aria-label="贷方金额"
           value={form.cAmt}
           placeholder="金额"
           onChange={(e) => update('cAmt', e.target.value)}

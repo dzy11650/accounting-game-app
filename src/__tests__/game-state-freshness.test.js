@@ -9,9 +9,21 @@
  * 修复后：nextStep(s)/finish(s) 显式接收最新 state，
  *   确保存档和结果均基于动作后状态。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert'
 import { createCompany, applyBusiness, monthEnd } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 // 结构化深拷贝（与 Game.jsx 中的 clone 一致）
 function clone(o) {

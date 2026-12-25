@@ -47,6 +47,16 @@ export function migrate(s) {
     if (!Array.isArray(s.sim.synergies)) s.sim.synergies = []
     if (s.sim.rescueLimit == null) s.sim.rescueLimit = 1
     if (s.sim.rescues == null) s.sim.rescues = 0
+    // 月度经营契约字段（持续经营章节）：旧档补默认值，避免读取 undefined 崩溃
+    if (s.sim.contract == null || typeof s.sim.contract !== 'object' || Array.isArray(s.sim.contract)) {
+      s.sim.contract = null
+    }
+    if (!Array.isArray(s.sim.contractHistory)) s.sim.contractHistory = []
+    const cs = s.sim.contractStats && typeof s.sim.contractStats === 'object' ? s.sim.contractStats : {}
+    s.sim.contractStats = {
+      done: typeof cs.done === 'number' && Number.isFinite(cs.done) ? cs.done : 0,
+      total: typeof cs.total === 'number' && Number.isFinite(cs.total) ? cs.total : 0,
+    }
   }
   return s
 }

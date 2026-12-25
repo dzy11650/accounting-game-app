@@ -15,9 +15,21 @@
  * 修复后断言：
  *   贷记改走"本年利润"，让应交税费余额真实下降，当月即可正常结转。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompany, evilTaxAdjust, sumAccount } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 function totalAssets(s) {
   const g = (k) => sumAccount(s.balances, k)

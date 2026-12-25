@@ -8,9 +8,21 @@
  * 本测试用「与 Game.jsx 相同签名的桩函数」复现该调用约定错误，
  * 并断言修复后的调用约定（runSpecial(s, a)）能正常工作。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert'
 import { createCompany, resolveStrike } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 // 与 Game.jsx runSpecial 完全一致的签名：(s, a) => {...}
 function runSpecialStub(s, a) {

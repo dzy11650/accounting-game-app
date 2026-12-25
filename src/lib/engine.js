@@ -121,6 +121,8 @@ function pnlCat(account) {
   if (account === '利息收入' || account.startsWith('利息收入')) return 'interestIncome'
   if (account === '手续费支出' || account.startsWith('手续费支出')) return 'feeExpense'
   if (account === '公允价值变动损益' || account.startsWith('公允价值变动损益')) return 'fairValue'
+  if (account === '营业外收入' || account.startsWith('营业外收入-')) return 'nonOpIncome'
+  if (account === '营业外支出' || account.startsWith('营业外支出-')) return 'nonOpExpense'
   return null
 }
 
@@ -358,7 +360,8 @@ export function createCompany(companyId, diffId = 'easy', projectId = null) {
     totalDividend: 0,              // 累计已分红净额（股东实得）
     quarterRevenue: 0,             // 本季度累计营收（用于小规模免税判定）
     usedTaxPlans: [],              // 已采用的合法筹划手段 id 列表
-    cum: { revenue: 0, cost: 0, mgmt: 0, fin: 0, rd: 0, tax: 0, impair: 0, interestIncome: 0, feeExpense: 0, fairValue: 0 }, // 累计损益（实时追踪，供利润表展示）
+    cum: { revenue: 0, cost: 0, mgmt: 0, fin: 0, rd: 0, tax: 0, impair: 0, interestIncome: 0, feeExpense: 0, fairValue: 0, nonOpIncome: 0, nonOpExpense: 0 }, // 累计损益（实时追踪，供利润表展示）
+    rndDeductedBase: 0,            // 已享受加计扣除的累计研发费用基数（避免跨期重复加计）
     // 游戏性增强字段
     receivables: [],               // 应收账款（赊销，F）
     payablesDue: [],               // 到期应付账款（F）
@@ -567,17 +570,21 @@ export function applyInvest(state, kind, level) {
   return state
 }
 
-// 结账缴税：增值税（小规模=销项；一般人=销项-进项）+ 企业所得税（利息已税前扣除形成抵税）
+// 结账缴税：增值税（小规模=销项；一般人=销项-进项，进项大于销项时结转留抵）+ 企业所得税
 // plans: 合法税务筹划手段数组，例如 ['smallBenefit','rndDeduction','vatSmall']
 // 注意：合理避税（合法筹划）不增加 evilCount；偷逃税请用 evilAct('tax'/'fakeInvoice')
 export function settleTax(state, plans = []) {
   const planSet = new Set(plans)
-  let vatPayable = state.taxType === 'general'
-    ? +(state.vatOutput - state.vatInput).toFixed(2)
-    : +state.vatOutput.toFixed(2)
-  vatPayable = Math.max(0, vatPayable)
-  // 小规模纳税人 + 季度≤30万普票：合法免征增值税
-  if (state.taxType !== 'general' && planSet.has('vatSmall') && vatPayable > 0 && (state.quarterRevenue || 0) <= 30) {
+  const isGeneral = state.taxType === 'general'
+  const vatOutput = +(state.vatOutput || 0).toFixed(2)
+  // 一般人进项留抵：以「应交税费-进项」账面借方余额（取负）为准，跨月自动结转
+  const inputFromBooks = isGeneral ? Math.max(0, +(-sumAccount(state.balances, '应交税费-进项')).toFixed(2)) : 0
+  const totalInput = isGeneral ? Math.max(inputFromBooks, +(state.vatInput || 0).toFixed(2)) : 0
+  let vatPayable = Math.max(0, +(isGeneral ? vatOutput - totalInput : vatOutput).toFixed(2))
+  // 小规模纳税人 + 季度≤30万普票：合法免征增值税（销项转营业外收入，避免负债挂账）
+  let vatExempt = 0
+  if (!isGeneral && planSet.has('vatSmall') && vatOutput > 0 && vatPayable > 0 && (state.quarterRevenue || 0) <= 30) {
+    vatExempt = vatOutput
     vatPayable = 0
     plans = plans.filter((p) => p !== 'vatSmall')
     planSet.delete('vatSmall')
@@ -593,33 +600,50 @@ export function settleTax(state, plans = []) {
     plans = plans.filter((p) => p !== 'rndDeduction')
   }
   let taxableProfit = state.balances['本年利润'] || 0
+  // P1 修复：研发费用在 monthEnd 后会被清零，改读累计研发费用（cum.rd），并记录已加计基数避免跨期重复扣除
   if (planSet.has('rndDeduction')) {
-    const rnd = state.balances['研发费用'] || 0
-    // 加计 X% = 再扣 (X/100 × 研发费用)：100% 时即再扣 1 倍研发费用
-    taxableProfit = +(taxableProfit - rnd * rndSuper).toFixed(2)
+    const rndCum = Math.max(+(state.cum?.rd || 0), +sumAccount(state.balances, '研发费用'))
+    const rndUsed = +(state.rndDeductedBase || 0)
+    const rndIncremental = Math.max(0, +(rndCum - rndUsed).toFixed(2))
+    taxableProfit = +(taxableProfit - rndIncremental * rndSuper).toFixed(2)
+    if (rndIncremental > 0) state.rndDeductedBase = +(rndUsed + rndIncremental).toFixed(2)
   }
+  // 小型微利优惠：必须显式选择 smallBenefit 且年应税所得≤300万才适用 5%；否则 25%
+  const useSmallBenefit = planSet.has('smallBenefit') && taxableProfit > 0 && taxableProfit <= 300
+  const citRate = useSmallBenefit ? TAX.CIT_SMALL : TAX.CIT
+  const cit = +(Math.max(0, taxableProfit) * citRate).toFixed(2)
   // 天赋·税收返补：按实缴所得税 × taxRebate（默认 10%）返补到现金（营业外收入）
-  const cit0 = +((Math.max(0, taxableProfit)) * (taxableProfit > 0 && taxableProfit <= 300 ? TAX.CIT_SMALL : TAX.CIT)).toFixed(2)
-  const rebate = state.taxRebate ? +(cit0 * state.taxRebate).toFixed(2) : 0
+  const rebate = state.taxRebate ? +(cit * state.taxRebate).toFixed(2) : 0
   if (rebate > 0) {
     applyBusiness(state, mk('银行存款', rebate, '营业外收入-税收返补', rebate, `税收返补¥${rebate}万`), state.month)
   }
-  // 小型微利优惠：年应税所得≤300万按5%，否则25%（默认已按此规则，这里仅做展示标注）
-  const useSmallBenefit = planSet.has('smallBenefit') && taxableProfit > 0 && taxableProfit <= 300
-  const citRate = useSmallBenefit || (taxableProfit > 0 && taxableProfit <= 300) ? TAX.CIT_SMALL : TAX.CIT
-  const cit = +(Math.max(0, taxableProfit) * citRate).toFixed(2)
   const entries = []
-  if (vatPayable > 0) {
-    entries.push(...mk('应交税费-销项', state.vatOutput, '应交税费-未交增值税', state.vatOutput, '结转销项税额'))
-    if (state.taxType === 'general' && state.vatInput > 0) {
-      entries.push(...mk('应交税费-未交增值税', state.vatInput, '应交税费-进项', state.vatInput, '结转进项税额'))
+  if (isGeneral) {
+    if (vatOutput > 0) {
+      if (vatOutput >= totalInput) {
+        entries.push(...mk('应交税费-销项', vatOutput, '应交税费-未交增值税', vatOutput, '结转销项税额'))
+        if (totalInput > 0) {
+          entries.push(...mk('应交税费-未交增值税', totalInput, '应交税费-进项', totalInput, '结转进项税额'))
+        }
+        if (vatPayable > 0) {
+          entries.push(...mk('应交税费-未交增值税', vatPayable, '银行存款', vatPayable, '缴纳增值税'))
+        }
+      } else {
+        // 进项大于销项：销项全额抵减进项，剩余进项留在「应交税费-进项」结转下期留抵
+        entries.push(...mk('应交税费-销项', vatOutput, '应交税费-进项', vatOutput, '留抵结转：销项抵减进项'))
+      }
     }
+  } else if (vatExempt > 0) {
+    entries.push(...mk('应交税费-销项', vatExempt, '营业外收入-增值税减免', vatExempt, '小规模增值税免征转营业外收入'))
+  } else if (vatPayable > 0) {
+    entries.push(...mk('应交税费-销项', vatOutput, '应交税费-未交增值税', vatOutput, '结转销项税额'))
     entries.push(...mk('应交税费-未交增值税', vatPayable, '银行存款', vatPayable, '缴纳增值税'))
   }
   if (cit > 0) {
     entries.push(...mk('所得税费用', cit, '应交税费-所得税', cit, '计提企业所得税' + (useSmallBenefit ? '（小微优惠）' : '')))
     // 结账后调用：所得税费用需立即结转至本年利润，否则本年利润虚高、恒等式失衡
-    entries.push(...mk('本年利润', cit, '所得税费用', cit, '结转所得税费用至本年利润'))
+    entries.push({ side: 'debit', account: '本年利润', amount: cit, desc: '结转所得税费用至本年利润' })
+    entries.push({ side: 'credit', account: '所得税费用', amount: cit, desc: '结转所得税费用至本年利润', closing: true })
     entries.push(...mk('应交税费-所得税', cit, '银行存款', cit, '缴纳企业所得税'))
   }
   applyBusiness(state, entries, '缴纳税金' + (plans.length ? '（含合法筹划）' : ''), state.month)
@@ -632,13 +656,18 @@ export function settleTax(state, plans = []) {
 // 股东分红：从本年利润中按 ratio 计提应付股利（合法分配税后利润）
 // 正确结构（参照 special_dividend case）：借利润分配-应付股利 div，贷银行存款 net，贷应交税费-个人所得税 tax
 // 公司总现金流出 = net（股东实际到手），个税由股东承担，不从公司利润扣除
+// P1 修复：可分配利润 = 本年利润 - 已宣告分红（利润分配-应付股利借方余额），分红按可分配利润计算并封顶，
+// 借记利润分配-应付股利即冲减可供分配利润，累计分红不得超过可分配利润。
 export function declareDividend(state, ratio = 0.3) {
   const profit = state.balances['本年利润'] || 0
-  if (profit <= 0) {
+  const declared = sumAccount(state.balances || {}, '利润分配-应付股利')
+  const available = +(profit - declared).toFixed(2)
+  if (available <= 0) {
     return { ok: false, amount: 0, msg: '本年无可供分配的利润，无法分红' }
   }
-  const div = +((profit * ratio).toFixed(2))
-  if (div <= 0) return { ok: false, amount: 0, msg: '分红金额为0' }
+  const r = Math.min(1, Math.max(0, Number(ratio) || 0))
+  const div = +Math.min(available, +(available * r).toFixed(2)).toFixed(2)
+  if (div <= 0 || r <= 0) return { ok: false, amount: 0, msg: '分红金额为0' }
   const tax = +(div * 0.2).toFixed(2)
   const net = +(div - tax).toFixed(2)
   const entries = [
@@ -646,7 +675,7 @@ export function declareDividend(state, ratio = 0.3) {
     { side: 'credit', account: '银行存款', amount: net },
     { side: 'credit', account: '应交税费-个人所得税', amount: tax },
   ]
-  applyBusiness(state, entries, `股东分红（${Math.round(ratio * 100)}%）`, state.month)
+  applyBusiness(state, entries, `股东分红（${Math.round(r * 100)}%）`, state.month)
   state.totalDividend = +(state.totalDividend || 0) + net
   // P1 修复：累加实际流出现金的分红净额（net），供现金流表"分配利润支付的现金"勾稽
   state.dividendPaid = +(state.dividendPaid || 0) + net
@@ -671,7 +700,8 @@ export function applyBusiness(state, entries, desc, month) {
   entries.forEach((e) => {
     const delta = bump(state.balances, e.account, e.side, e.amount)
     const cat = pnlCat(e.account)
-    if (cat && state.cum) state.cum[cat] = +((state.cum[cat] || 0) + delta).toFixed(2)
+    // closing 标记的结转分录（如 借本年利润/贷所得税费用）只清余额，不冲减累计损益
+    if (cat && state.cum && !e.closing) state.cum[cat] = +((state.cum[cat] || 0) + delta).toFixed(2)
   })
   // 金融公司专属指标快照：贷款资产 / 利息收入 / 公允价值变动
   if (state.co?.id === 'finance') {
@@ -772,8 +802,8 @@ export function monthEnd(state) {
     const remain = state.balances['预付账款-房租']
     const amort = remain >= monthlyRent ? monthlyRent : remain
     if (amort > 0) {
+      // 只保留 entries，由下方 applyBusiness 统一过账，避免手改余额造成双重摊销
       newEntries.push(...mk('管理费用-房租', amort, '预付账款-房租', amort, `摊销预付房租(月${m})`))
-      state.balances['预付账款-房租'] = +(remain - amort).toFixed(2)
     }
   }
   applyBusiness(state, newEntries, `第${m}月末结账`, m)
@@ -959,11 +989,12 @@ export function loseLife(state) {
 }
 
 export function totalAssets(b) {
-  return +(b['银行存款'] + b['库存现金'] + (b['应收账款'] || 0) - (b['坏账准备'] || 0) + b['原材料'] + b['库存商品'] +
-    b['生产成本'] + b['固定资产'] - b['累计折旧'] + b['无形资产'] - b['累计摊销'] + b['研发支出'] +
-    sumAccount(b, '预付账款') +
+  const g = (k) => sumAccount(b, k)
+  return +(g('银行存款') + g('库存现金') + (g('应收账款') - g('坏账准备')) + g('原材料') + g('库存商品') +
+    g('生产成本') + g('固定资产') - g('累计折旧') + g('无形资产') - g('累计摊销') + g('研发支出') +
+    g('预付账款') + g('储备金') +
     // 金融公司专属资产科目
-    (b['贷款资产'] || 0) + (b['债权投资'] || 0) + (b['交易性金融资产'] || 0)).toFixed(2)
+    g('贷款资产') + g('债权投资') + g('交易性金融资产')).toFixed(2)
 }
 
 export function sumAccount(b, parent) {
@@ -1000,6 +1031,7 @@ export function buildReports(state) {
     { item: '应收账款(净额)', value: +(g('应收账款') - g('坏账准备')).toFixed(2), side: 'asset' },
     { item: '存货(含原材料/库存/在产)', value: +(g('原材料') + g('库存商品') + g('生产成本')).toFixed(2), side: 'asset' },
     { item: '预付账款', value: +g('预付账款').toFixed(2), side: 'asset' },
+    { item: '储备金', value: +g('储备金').toFixed(2), side: 'asset' },
     { item: '固定资产(净值)', value: +(g('固定资产') - g('累计折旧')).toFixed(2), side: 'asset' },
     { item: '无形资产(净值)', value: +(g('无形资产') - g('累计摊销')).toFixed(2), side: 'asset' },
     { item: '研发支出', value: +g('研发支出').toFixed(2), side: 'asset' },
@@ -1010,15 +1042,24 @@ export function buildReports(state) {
     { item: '应付职工薪酬', value: +g('应付职工薪酬').toFixed(2), side: 'liability' },
     { item: '应付利息', value: +g('应付利息').toFixed(2), side: 'liability' },
     { item: '应交税费', value: +g('应交税费').toFixed(2), side: 'liability' },
-    { item: '合同负债', value: +(g('合同负债') + g('合同负债-会员费') + g('合同负债-SaaS年费')).toFixed(2), side: 'liability' },
+    { item: '合同负债', value: +g('合同负债').toFixed(2), side: 'liability' },
     { item: '应付股利', value: +g('应付股利').toFixed(2), side: 'liability' },
   ]
+  // 期末前尚未结转的当期损益（收入/费用类科目余额），计入权益使期中资产负债表也保持平衡；月末结转后为 0
+  const openPnl = +(
+    g('主营业务收入') + g('利息收入') + g('营业外收入') + g('公允价值变动损益')
+    - g('主营业务成本') - g('管理费用') - g('财务费用') - g('研发费用')
+    - g('所得税费用') - g('信用减值损失') - g('手续费支出') - g('营业外支出')
+  ).toFixed(2)
   const equity = [
     { item: '实收资本/股本', value: +(g('实收资本') + g('股本')).toFixed(2), side: 'equity' },
     { item: '资本公积', value: +g('资本公积').toFixed(2), side: 'equity' },
     { item: '本年利润', value: +g('本年利润').toFixed(2), side: 'equity' },
     { item: '利润分配-应付股利', value: -(g('利润分配-应付股利') || 0).toFixed(2), side: 'equity' },
   ]
+  if (Math.abs(openPnl) > 0.001) {
+    equity.push({ item: '未结转损益（本期）', value: openPnl, side: 'equity' })
+  }
   const balance = { type: 'balance', rows: [...assets, ...liabilities, ...equity] }
   // 金融公司专属资产：贷款资产 / 债权投资 / 交易性金融资产
   if (state.co?.id === 'finance') {
@@ -1035,18 +1076,20 @@ export function buildReports(state) {
   const fin = +((cum.fin != null ? cum.fin : sumAccount(b, '财务费用'))).toFixed(2)
   const rd = +((cum.rd != null ? cum.rd : sumAccount(b, '研发费用'))).toFixed(2)
   const tax = +((cum.tax != null ? cum.tax : sumAccount(b, '所得税费用'))).toFixed(2)
-  const netProfit = +(state.balances['本年利润'] || 0).toFixed(2) // 累计净利润以「本年利润」为准（带符号）
   // 金融公司专属收入/费用科目
   const interestIncome = +((cum.interestIncome != null ? cum.interestIncome : sumAccount(b, '利息收入'))).toFixed(2)
   const feeExpense = +((cum.feeExpense != null ? cum.feeExpense : sumAccount(b, '手续费支出'))).toFixed(2)
   const fairValueGain = +((cum.fairValue != null ? cum.fairValue : sumAccount(b, '公允价值变动损益'))).toFixed(2)
+  // P1 修复：营业外收支与信用减值损失也是利润表项目，必须入表，才能与「本年利润」勾稽
+  const impair = +((cum.impair != null ? cum.impair : sumAccount(b, '信用减值损失'))).toFixed(2)
+  const nonOpIncome = +((cum.nonOpIncome != null ? cum.nonOpIncome : sumAccount(b, '营业外收入'))).toFixed(2)
+  const nonOpExpense = +((cum.nonOpExpense != null ? cum.nonOpExpense : sumAccount(b, '营业外支出'))).toFixed(2)
   const incomeRows = [
     { item: '营业收入', value: revenue },
     { item: '减：营业成本', value: -cost },
     { item: '减：管理费用', value: -mgmt },
     { item: '减：财务费用', value: -fin },
     { item: '减：研发费用', value: -rd },
-    { item: '减：所得税费用', value: -tax },
   ]
   // 金融公司：利息收入、手续费支出、公允价值变动损益
   if (state.co?.id === 'finance') {
@@ -1054,6 +1097,14 @@ export function buildReports(state) {
     incomeRows.push({ item: '减：手续费支出', value: -feeExpense })
     incomeRows.push({ item: '加/减：公允价值变动损益', value: fairValueGain })
   }
+  incomeRows.push(
+    { item: '减：信用减值损失', value: -impair },
+    { item: '加：营业外收入', value: nonOpIncome },
+    { item: '减：营业外支出', value: -nonOpExpense },
+    { item: '减：所得税费用', value: -tax },
+  )
+  // 净利润 = 利润表各分项之和；月末结账后与「本年利润」余额一致
+  const netProfit = +incomeRows.reduce((s, r) => s + r.value, 0).toFixed(2)
   const income = {
     type: 'income',
     rows: [...incomeRows, { item: '净利润', value: netProfit, emphasize: true }],
@@ -2174,7 +2225,11 @@ export function applyCompanySpecialEvent(state, choice) {
     case 'special_dividend': {
       const ratio = action.ratio || 0.3
       const profit = state.balances['本年利润'] || 0
-      const div = +(profit * ratio).toFixed(2)
+      const declared = sumAccount(state.balances || {}, '利润分配-应付股利')
+      const available = +(profit - declared).toFixed(2)
+      if (available <= 0) return { success: false, message: '本年无可供分配的利润，无法分红' }
+      const div = +Math.min(available, +(available * Math.min(1, Math.max(0, ratio))).toFixed(2)).toFixed(2)
+      if (div <= 0) return { success: false, message: '分红金额为0' }
       const tax = +(div * 0.2).toFixed(2)
       const net = +(div - tax).toFixed(2)
       const entries = [

@@ -1,35 +1,8 @@
 import React, { createContext, useContext, useEffect, useReducer } from 'react'
+import { USER_STORAGE_KEY, defaultUserState, createDefaultUserState, migrateUserState } from '../lib/userState.js'
+import { mergeReviewBook } from '../lib/review.js'
 
-const STORAGE_KEY = 'accounting_game_user_v1'
-
-const defaultState = {
-  name: '小会计',
-  avatar: '🐱',
-  coins: 0,
-  exp: 0,
-  level: 1,
-  tier: 'primary', // primary | middle | senior
-  completedLevels: [], // 历史保留字段（兼容）
-  badges: [], // badge ids earned
-  gameBestProfit: 0,
-  companiesRun: [], // 已体验的公司类型 id
-  runHistory: [], // H: 每局通关记录 { coId, coName, profit, stars, months, date }
-
-  // —— 局外成长（meta-progression）——
-  metaUnlockedTalents: [], // 用局外金币购买、永久解锁的天败 id
-  metaXp: 0,                // 局外经验
-  metaLevel: 1,            // 局外等级 = floor(metaXp/500)+1
-
-  // —— 财务侦探战绩 ——
-  detective: {
-    totalGames: 0,
-    totalScores: 0,
-    bestScore: 0,
-    streak: 0,
-    badges: [],
-    lastPlayed: null,
-  },
-}
+const defaultState = defaultUserState
 
 function reducer(state, action) {
   switch (action.type) {
@@ -106,8 +79,22 @@ function reducer(state, action) {
         },
       }
     }
+    case 'UNLOCK_ENDING': {
+      if (!action.id) return state
+      const titles = Array.isArray(state.endingTitles) ? state.endingTitles : []
+      if (titles.includes(action.id)) return state
+      return { ...state, endingTitles: [...titles, action.id] }
+    }
+    case 'ADD_REVIEW_ITEMS': {
+      const items = Array.isArray(action.items) ? action.items : []
+      if (items.length === 0) return state
+      const book = Array.isArray(state.reviewBook) ? state.reviewBook : []
+      return { ...state, reviewBook: mergeReviewBook(book, items) }
+    }
+    case 'CLEAR_REVIEW_BOOK':
+      return { ...state, reviewBook: [] }
     case 'RESET':
-      return { ...defaultState }
+      return createDefaultUserState()
     default:
       return state
   }
@@ -116,19 +103,19 @@ function reducer(state, action) {
 const UserContext = createContext(null)
 
 export function UserProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, defaultState, (init) => {
+  const [state, dispatch] = useReducer(reducer, defaultState, () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
-      if (raw) return { ...defaultState, ...JSON.parse(raw) }
+      const raw = localStorage.getItem(USER_STORAGE_KEY)
+      if (raw) return migrateUserState(raw) || createDefaultUserState()
     } catch {
       /* localStorage 不可用时忽略 */
     }
-    return init
+    return createDefaultUserState()
   })
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+      localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(state))
     } catch {
       /* localStorage 不可用时忽略 */
     }

@@ -11,7 +11,7 @@
  *   - 分红记录 dividendPaid 供现金流勾稽
  *   - 市场竞争：份额变化 & 季度演进
  */
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 
 globalThis.localStorage = {
@@ -21,6 +21,18 @@ globalThis.localStorage = {
   removeItem(k) { delete this._d[k] },
 }
 const E = await import('../lib/engine.js')
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 const SAAS = '合同负债-SaaS年费'
 
@@ -80,8 +92,10 @@ test('replay 1: shop 12-month operation keeps identity balanced', () => {
       { side: 'credit', account: '应付职工薪酬', amount: 3 },
     ], `工资${m}`, m)
 
-    if (m === 2 && E.applyCompanySpecialEvent) {
-      E.applyCompanySpecialEvent(s, 'membership')
+    if (m === 2) {
+      const special = E.applyCompanySpecialEvent(s, { action: { type: 'special_membership' } })
+      assert.equal(special.success, true, '会员卡充值专属事件应成功')
+      assert.ok((s.balances['合同负债-会员费'] || 0) > 0, '会员卡充值应计入合同负债-会员费')
     }
     if (m === 5) E.declareDividend(s, 0.3)
 

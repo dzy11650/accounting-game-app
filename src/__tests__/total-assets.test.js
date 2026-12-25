@@ -6,9 +6,21 @@
  *
  * 修复后：改用 sumAccount(b, '预付账款')，聚合所有以"预付账款-"开头的子科目。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert'
 import { createCompany, totalAssets, sumAccount } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 test('#4 totalAssets：包含「预付账款-房租」等子科目', () => {
   const s = createCompany('shop', 'easy')

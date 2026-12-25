@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { useUser } from '../store/UserContext.jsx'
 import { BADGES } from '../data/badges.js'
 import { TIERS } from '../data/tiers.js'
+import { ENDINGS } from '../lib/endings.js'
+import ReviewList from '../components/GameResult/ReviewList.jsx'
 import { useNavigate } from 'react-router-dom'
 
 // H: 记录清单按"综合分"排序；综合分 = 净利润×10 + 星级×50 + 月份×3
@@ -47,6 +49,11 @@ export default function Me() {
   const earned = BADGES.filter((b) => state.badges.includes(b.id))
   const locked = BADGES.filter((b) => !state.badges.includes(b.id))
 
+  const unlockedTitles = Array.isArray(state.endingTitles) ? state.endingTitles : []
+  const unlockedTitleSet = new Set(unlockedTitles)
+  const unlockedEndingCount = ENDINGS.filter((e) => unlockedTitleSet.has(e.id)).length
+  const reviewBook = Array.isArray(state.reviewBook) ? state.reviewBook : []
+
   const saveName = () => {
     dispatch({ type: 'SET_NAME', name: name || '小会计' })
     setEditing(false)
@@ -59,6 +66,7 @@ export default function Me() {
         {editing ? (
           <div className="mt12">
             <input
+              aria-label="用户昵称"
               value={name}
               onChange={(e) => setName(e.target.value)}
               style={{ padding: 10, borderRadius: 10, border: '2px solid var(--line)', textAlign: 'center', fontWeight: 700 }}
@@ -107,6 +115,55 @@ export default function Me() {
           </div>
         ))}
       </div>
+
+      <div className="section-title mt20">🏆 结局称号图鉴 ({unlockedEndingCount}/{ENDINGS.length})</div>
+      <div className="badge-grid">
+        {ENDINGS.map((e) => {
+          const unlocked = unlockedTitleSet.has(e.id)
+          return (
+            <div
+              key={e.id}
+              className={'badge-item' + (unlocked ? '' : ' locked')}
+              title={unlocked ? e.desc : '尚未解锁：' + e.desc}
+            >
+              <div className="b-emoji">{unlocked ? e.emoji : '🔒'}</div>
+              <div className="b-name">{e.name}</div>
+            </div>
+          )
+        })}
+      </div>
+      <div style={{ textAlign: 'center', color: 'var(--text-soft)', fontSize: 12, marginTop: 6 }}>
+        在结算时解锁不同结局称号，集齐图鉴吧！已解锁 {unlockedEndingCount} 个
+      </div>
+
+      <div className="section-title mt20">📝 我的错题本 ({reviewBook.length})</div>
+      {reviewBook.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+          <button
+            className="btn ghost"
+            style={{ width: 'auto', padding: '6px 14px', fontSize: 13, color: 'var(--danger)' }}
+            onClick={() => {
+              if (confirm('确定清空错题本？清空后无法恢复。')) dispatch({ type: 'CLEAR_REVIEW_BOOK' })
+            }}
+          >
+            🗑️ 清空错题本
+          </button>
+        </div>
+      )}
+      <ReviewList
+        items={reviewBook}
+        title="错题记录（最近在前）"
+        emptyText="错题本还是空的，继续保持零失误！"
+        emptyAction={
+          <button
+            className="btn mt12"
+            style={{ width: 'auto', padding: '8px 16px', fontSize: 13 }}
+            onClick={() => navigate('/game')}
+          >
+            🏢 去经营公司
+          </button>
+        }
+      />
 
       <div className="section-title mt20">📊 经营排行榜（本地）</div>
       <div className="card" style={{ padding: 8 }}>

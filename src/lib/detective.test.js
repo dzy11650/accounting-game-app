@@ -4,6 +4,23 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+let seedCounter = 0
+function seededTest(name, fn) {
+  const seed = (++seedCounter) * 7919
+  test(name, (t) => {
+    t.mock.method(Math, 'random', seededRng(seed))
+    return fn(t)
+  })
+}
+
 // 手动 import（ESM 动态导入）
 const detective = await import('./detective.js')
 const {
@@ -36,7 +53,7 @@ const BASE_TEMPLATE = {
 }
 
 describe('injectError', () => {
-  test('AMOUNT 类型：篡改金额且借贷不平衡', () => {
+  seededTest('AMOUNT 类型：篡改金额且借贷不平衡', () => {
     const result = injectError(BASE_TEMPLATE, ERROR_TYPE.AMOUNT)
     assert.equal(result.errorType, ERROR_TYPE.AMOUNT)
     assert.ok(result.errorIndex >= 0)
@@ -49,7 +66,7 @@ describe('injectError', () => {
     assert.ok(Math.abs(d - c) > 0.001)
   })
 
-  test('ACCOUNT 类型：替换科目', () => {
+  seededTest('ACCOUNT 类型：替换科目', () => {
     const result = injectError(BASE_TEMPLATE, ERROR_TYPE.ACCOUNT)
     assert.equal(result.errorType, ERROR_TYPE.ACCOUNT)
     const origAccount = BASE_TEMPLATE.entries[result.errorIndex].account
@@ -57,7 +74,7 @@ describe('injectError', () => {
     assert.notEqual(newAccount, origAccount)
   })
 
-  test('DIRECTION 类型：借贷方向颠倒', () => {
+  seededTest('DIRECTION 类型：借贷方向颠倒', () => {
     const result = injectError(BASE_TEMPLATE, ERROR_TYPE.DIRECTION)
     assert.equal(result.errorType, ERROR_TYPE.DIRECTION)
     assert.equal(result.errorIndex, -1)
@@ -67,7 +84,7 @@ describe('injectError', () => {
     assert.equal(newDebit, BASE_TEMPLATE.entries.length - originalDebit)
   })
 
-  test('CATEGORY 类型：科目类别改变，含提示和解释', () => {
+  seededTest('CATEGORY 类型：科目类别改变，含提示和解释', () => {
     const result = injectError(BASE_TEMPLATE, ERROR_TYPE.CATEGORY)
     assert.equal(result.errorType, ERROR_TYPE.CATEGORY)
     assert.ok(result.hint)
@@ -76,12 +93,12 @@ describe('injectError', () => {
 })
 
 describe('buildRound', () => {
-  test('生成指定数量的题目', () => {
+  seededTest('生成指定数量的题目', () => {
     const round = buildRound(3)
     assert.equal(round.length, 3)
   })
 
-  test('每题包含完整字段', () => {
+  seededTest('每题包含完整字段', () => {
     const round = buildRound(1)
     const item = round[0]
     assert.ok(item.template)
@@ -92,7 +109,7 @@ describe('buildRound', () => {
     assert.equal(item.options.length, 3)
   })
 
-  test('3 个选项中只有 1 个 isCorrect', () => {
+  seededTest('3 个选项中只有 1 个 isCorrect', () => {
     const round = buildRound(5)
     round.forEach((item) => {
       const correctCount = item.options.filter(o => o.isCorrect).length
@@ -102,7 +119,7 @@ describe('buildRound', () => {
 })
 
 describe('judge', () => {
-  test('正确标记 + 正确选项 → correct=true', () => {
+  seededTest('正确标记 + 正确选项 → correct=true', () => {
     const round = buildRound(1)
     const puzzle = round[0]
     const correctOpt = puzzle.options.find(o => o.isCorrect)
@@ -122,7 +139,7 @@ describe('judge', () => {
     assert.equal(result.fixed, true)
   })
 
-  test('错选方案 → fixed=false', () => {
+  seededTest('错选方案 → fixed=false', () => {
     const round = buildRound(1)
     const puzzle = round[0]
     const wrongOpt = puzzle.options.find(o => !o.isCorrect)
@@ -142,21 +159,21 @@ describe('judge', () => {
 })
 
 describe('getErrorType helpers', () => {
-  test('getErrorTypeName 返回正确中文名', () => {
+  seededTest('getErrorTypeName 返回正确中文名', () => {
     assert.equal(getErrorTypeName(ERROR_TYPE.AMOUNT), '金额错误')
     assert.equal(getErrorTypeName(ERROR_TYPE.ACCOUNT), '科目错误')
     assert.equal(getErrorTypeName(ERROR_TYPE.DIRECTION), '借贷方向错误')
     assert.equal(getErrorTypeName(ERROR_TYPE.CATEGORY), '科目归类错误')
   })
 
-  test('getErrorTypeIcon 返回正确图标', () => {
+  seededTest('getErrorTypeIcon 返回正确图标', () => {
     assert.equal(getErrorTypeIcon(ERROR_TYPE.AMOUNT), '💰')
     assert.equal(getErrorTypeIcon(ERROR_TYPE.ACCOUNT), '📋')
     assert.equal(getErrorTypeIcon(ERROR_TYPE.DIRECTION), '↔️')
     assert.equal(getErrorTypeIcon(ERROR_TYPE.CATEGORY), '📁')
   })
 
-  test('getErrorTypeColor 返回正确颜色', () => {
+  seededTest('getErrorTypeColor 返回正确颜色', () => {
     assert.equal(getErrorTypeColor(ERROR_TYPE.AMOUNT), '#C0392B')
     assert.equal(getErrorTypeColor(ERROR_TYPE.ACCOUNT), '#1A6FA8')
   })

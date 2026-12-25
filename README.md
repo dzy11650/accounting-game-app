@@ -18,13 +18,30 @@
 - 💡 **零基础友好**：无需任何会计背景，从最基础的概念讲起
 - 🧩 **模块化内容**：会计基础、记账、凭证、报表等模块逐步解锁
 - 📲 **离线可用（PWA）**：支持添加到主屏幕与离线打开，无网络也能继续学习（新版本缓存需关闭所有页面后重新打开生效）
+- 📜 **月度经营契约**：持续经营章节每月月初发放经营契约，月末按实际经营结果自动判定，达成后发放局外成长奖励
+- 🏆 **多结局称号**：每局结算根据经营结果、现金、合规与契约表现评定 11 种结局称号
+- 📖 **错题复盘**：自动收集记错的分录与正确分录对照、复盘提示，形成可跨局保存的错题本
+
+## 玩法说明
+
+### 月度经营契约
+
+仅第七章「持续经营」的月循环生效。每月月初从 5 类契约中随机发放 1 张：销售收入增量、净利润增量、现金安全线、零差错合规、营收环比增长；目标值按公司经营参数、规模与难度系数缩放。月末结账后按本月实际增量自动判定：达成发放金币 / 经验 / 局外经验奖励（只进入局外成长，不写入公司账簿，不影响资产 = 负债 + 权益勾稽），未达成仅记录、不扣容错不罚款。
+
+### 多结局称号
+
+结算时根据利润、现金、合规度、错账数、契约完成情况与难度等条件评定唯一结局称号，共 11 种（破产清算、零差错大师、诚信楷模、契约大师、资本大鳄、现金为王、合规标兵、稳健掌柜、冒险先锋、逆风翻盘、初级会计学徒），结算页展示称号并收录到「我的」页图鉴。
+
+### 错题复盘
+
+从一局凭证中提取 `correct === false` 的错账，映射为包含业务描述、你的分录、正确分录与复盘提示的错题条目；结算页与「我的」页可查看错题本。错题本持久化在用户档案（v3，旧档自动迁移），按去重键合并并保留最近 100 条，支持确认后清空。
 
 ## 技术栈
 
 - **前端**：React 19 + Vite 8 + React Router 7（HashRouter）；支持 PWA 离线缓存
 - **状态管理**：Zustand
 - **样式**：纯 CSS（`src/styles`）
-- **桌面端**：Electron / Tauri（窗口 420×780 竖屏）
+- **桌面端**：Electron（窗口 420×780 竖屏）
 - **安卓端**：Capacitor 8 包装为原生 App（`com.accounting.game`）
 
 ## 目录结构
@@ -32,7 +49,6 @@
 ```
 src/               React 前端源码（页面、组件、状态、样式）
 electron/          Electron 桌面版封装
-src-tauri/         Tauri 桌面版工程
 android/           Capacitor 安卓原生工程（由 cap sync 生成）
 dist/              vite build 产物（Capacitor 会拷贝进 android 资源）
 capacitor.config.json  Capacitor 配置
@@ -50,12 +66,13 @@ npm install
 npm run dev
 
 # 测试 / 代码检查 / 覆盖率基线
-npm test
+npm test            # 当前 198 项单元测试全部通过
 npm run lint
-npm run test:coverage
+npm run test:coverage   # 覆盖率门槛：lines 75 / branches 65 / functions 65；实测 84.62% / 80.87% / 74.03%
 
-# 同步多端版本号（package.json / package-lock.json / tauri.conf.json）
-npm run sync-version -- 3.0.0
+# 同步多端版本号（package.json / package-lock.json / android/app/build.gradle）
+npm run sync-version -- 3.1.0
+npm run sync-version -- --check   # 只校验一致性（CI / Release 门禁）
 ```
 
 ## 构建各平台
@@ -74,27 +91,20 @@ npm run electron:dev     # 开发模式启动桌面窗口
 npm run electron:build   # 打包桌面安装包
 ```
 
-### 桌面端（Tauri）
-
-```bash
-npm run tauri dev        # 开发模式
-npm run tauri build      # 打包原生安装包（需要 Rust 工具链）
-```
-
 ### 安卓端（Capacitor）
 
-安卓工程已生成在 `android/`（Capacitor 8 模板，compileSdk 36 / minSdk 24），CI 使用 JDK 21 + Android SDK 36，本地构建需要 JDK 21 与签名 keystore。
+安卓工程已生成在 `android/`（Capacitor 8 模板，compileSdk 36 / minSdk 24），CI 使用 JDK 21 + Android SDK 36，本地构建需要 JDK 21。当前 `android/app/build.gradle` 未启用 `signingConfigs`，`assembleRelease` 产出未签名 APK；CI 与 Release Draft 仅构建 debug APK（`app-debug.apk`）供内测验证，不用于正式分发。
 
 ```bash
 # 1. 更新 Web 内容并同步到安卓工程
 npm run android:build        # = vite build + cap sync android
 
-# 2. 构建签名 APK
+# 2. 构建 APK（当前签名配置未启用，产物为未签名包）
 cd android
 .\gradlew.bat assembleRelease
 ```
 
-产物：`android/app/build/outputs/apk/release/app-release.apk`（已签名，可直接安装到设备）。
+产物：`android/app/build/outputs/apk/release/app-release-unsigned.apk`（未签名）。如需签名发布，请自行配置 keystore 与 `signingConfig` 并通过环境变量注入密钥，勿把密码或 keystore 提交进仓库。
 
 > 完整安卓环境配置与签名说明见 [ANDROID.md](./ANDROID.md)。
 > Gradle 分发已替换为腾讯云镜像以避免下载超时。
@@ -103,20 +113,22 @@ cd android
 
 | 变量 | 说明 | 默认值 |
 | --- | --- | --- |
-| `JAVA_HOME` | JDK 21 路径 | `C:\Program Files\Microsoft\jdk-21` |
-| `ANDROID_HOME` | Android SDK 路径 | `C:\Users\jacking\Android\Sdk` |
-| `ANDROID_KEYSTORE_PATH` | 签名 keystore 路径 | `C:\Users\jacking\Android\keystore\accounting-release.keystore` |
-| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码 | `android123` |
-| `ANDROID_KEY_ALIAS` | 密钥别名 | `accounting` |
-| `ANDROID_KEY_PASSWORD` | 密钥密码 | `android123` |
+| `JAVA_HOME` | JDK 21 路径 | 按本机环境设置（CI 由 setup-java 提供） |
+| `ANDROID_HOME` | Android SDK 路径 | 按本机环境设置（CI 由 setup-android 提供） |
+| `ANDROID_KEYSTORE_PATH` | 签名 keystore 路径（启用 signingConfig 后使用） | 无（不设置则不签名） |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore 密码（启用 signingConfig 后使用） | 无（由环境变量 / CI secret 注入） |
+| `ANDROID_KEY_ALIAS` | 密钥别名（启用 signingConfig 后使用） | 无 |
+| `ANDROID_KEY_PASSWORD` | 密钥密码（启用 signingConfig 后使用） | 无（由环境变量 / CI secret 注入） |
+
+> 当前 `android/app/build.gradle` 未启用 `signingConfigs`，上述 keystore 变量暂不会被构建读取。
 
 ## 版本说明
 
 | 项目 | 版本来源 | 说明 |
 | --- | --- | --- |
-| Web / npm 包 | `package.json` 的 `version` | 当前 `3.0.0`；推送到 master 后 Pages 自动部署最新提交，可能领先于安装包版本 |
+| Web / npm 包 | `package.json` 的 `version` | 当前 `3.1.0`；推送到 master 后 Pages 自动部署最新提交，可能领先于安装包版本 |
 | Gitee 安装包 | 下方下载表 | 最新 `2.0.4`（2.0.5 起仅 Web 端与工程更新，未重打安装包） |
-| Tauri 桌面端 | `src-tauri/tauri.conf.json` | 通过 `npm run sync-version` 与 `package.json` 保持同步 |
+| Android 版本 | `android/app/build.gradle` | 通过 `npm run sync-version` 与 `package.json` 保持同步（`versionName` / `versionCode`） |
 
 ## 下载安装包
 
@@ -126,8 +138,6 @@ cd android
 | --- | --- | --- | --- |
 | 🤖 安卓 | [app-release.apk](https://gitee.com/dzy11650/accounting-game-app/releases/download/v2.0.4/app-release.apk) | 3.2 MB | 已签名，可直接安装到安卓手机 |
 | 🪟 Windows（Electron 便携版） | [kjxdj-electron-2.0.4-portable.exe](https://gitee.com/dzy11650/accounting-game-app/releases/download/v2.0.4/kjxdj-electron-2.0.4-portable.exe) | 81 MB | 双击即用，免安装 |
-| 🪟 Windows（Tauri 便携版） | [会计小当家.exe](https://gitee.com/dzy11650/accounting-game-app/releases/download/v2.0.4/%E4%BC%9A%E8%AE%A1%E5%B0%8F%E5%BD%93%E5%AE%B6.exe) | 4.3 MB | 体积更小、启动更快，双击即用 |
-| 🪟 Windows（Tauri 安装版） | [会计小当家_2.0.4_x64-setup.exe](https://gitee.com/dzy11650/accounting-game-app/releases/download/v2.0.4/%E4%BC%9A%E8%AE%A1%E5%B0%8F%E5%BD%93%E5%AE%B6_2.0.4_x64-setup.exe) | 1.3 MB | NSIS 安装包，安装后从开始菜单/桌面快捷方式启动 |
 
 > 上述安装包均已包含 v2.0.4 全部 bug 修复（非科技公司税务卡死、邪道·不发工资 `evilSalary` 崩溃等），直接下载即为最新正确版本，无需再区分「修复版」。
 
@@ -152,9 +162,19 @@ cd android
 > 所有安装包发布于 Release **[v2.0.4](https://gitee.com/dzy11650/accounting-game-app/releases/tag/v2.0.4)**。
 
 > v2.0.5 起为 Web 端与工程更新，未在 Gitee 发布新安装包；安装包最新仍为 v2.0.4。
-> Tauri 安装版 / 便携版使用中文文件名，下载时若浏览器提示请正常保存，安装后在开始菜单 / 桌面快捷方式启动。
+> Tauri 桌面端工程与相关脚本/依赖已移除（历史 v2.0.4 Tauri 安装包仍可在 Gitee 下载）。
 >
 > ⚠️ Windows 安装包暂未做代码签名，首次运行若遇 SmartScreen 提示「请在打开前确保信任」，请点击「更多信息」→「仍要运行」即可正常启动（并非病毒，详见 Release 说明）。
+
+### v3.1.0 更新内容（会计正确性修复 + 游戏性 + 工程加固）
+- 🧮 **会计规则修正（行为变化）**：修复预付房租重复入账、合同负债重复计入、利润表漏计营业外收支/信用减值、现金流与总资产漏项；小规模免税同步清销项、一般纳税人留抵跨月结转、小微优惠需显式选择、研发加计扣除基数修正、分红冲减利润并设累计上限与个税；修正教学剧情中分红分录方向。
+  - ⚠️ 说明：以上为规则修正，旧存档中的历史账目不会重算；新开始或后续月份按新规则记账。
+- 🎯 **月度经营契约**：每月生成经营目标（营收/利润/现金等），游戏内展示达成进度并计入存档。
+- 🏆 **多结局称号 + 错题复盘**：新增 11 个结局称号与优先级判定；结算页展示结局、本局错题复盘与契约达成；「我的」页新增称号图鉴与错题本（支持清空与空状态引导）。
+- 💾 **存档 v3**：用户档案版本化迁移兼容旧档，新增结局称号与错题本字段；游戏存档兼容契约字段。
+- 🧪 **测试与门禁**：修复假通过断言、全量测试固定随机种子消除 flaky；新增会计不变量与游戏性回归测试（179 项）；覆盖率排除测试文件并设 75/65/65 阈值，CI 改用覆盖率门禁；部署 workflow 同 job 先跑测试/lint/build。
+- ♿ **无障碍补强**：可点击 div 改为键盘可达控件、Toast 增加 aria-live/关闭按钮、表单补 label、首页对比度修复、减少动效与安全区适配、补 apple-touch-icon。
+- 🔁 **发布与清理**：versionCode 公式改为 major*10000+minor*100+patch（修复 3.0.10 与 3.1.0 碰撞），`sync-version` 新增 `--check` 校验模式；清理 Tauri 残留与入库的 Vite 临时文件。
 
 ### v3.0.0 更新内容（大版本依赖升级）
 - ⚛️ **React 18 → 19、react-dom 19、react-router-dom 6 → 7**：保持 HashRouter；全部路由渲染冒烟、7 路由 axe 无障碍审计 0 违规、双路径 PWA 离线回归均通过。
@@ -162,8 +182,9 @@ cd android
 - 🧹 **ESLint 8 → 9（flat config）**：迁移到 `eslint.config.js`（@eslint/js 9 + eslint-plugin-react 7.37.5），保持 0 error 0 warning；升级同时暴露并修复 `startRdProject` 未导入的真实 bug，以及 22 条历史未用变量 / 空 catch 警告。
 - 🧪 **修复测试随机失败**：`injectError` 支持 `forcedType`，detective 测试不再随机空转（连续 10 次全绿）。
 - 🖥️ **Electron 33 → 45、electron-builder 25 → 26**：移除已废弃的 `win.sign` / `win.icon` 配置，electron-builder 配置校验通过。
+- 🧹 **清理未使用工程**：Tauri 桌面端（`src-tauri/`、`tauri` 脚本与 `@tauri-apps/cli`）无发布流水线且版本已漂移，已移除；同时删除残留的 `electron-builder-win.json` 与 4 个被追踪的 `vite.config.js.timestamp-*.mjs`。
 - 📱 **Capacitor 6 → 8（8.7.2）**：`capacitor.config.ts` 改为 `capacitor.config.json`（Capacitor 8 需安装 TypeScript 才能加载 `.ts`）；Android 模板迁移到 Capacitor 8（compileSdk/targetSdk 36、minSdk 24、AGP 8.13、Gradle 8.14.3、Java 21、configChanges 补齐），CI 安卓构建改用 JDK 21 + SDK 36。
-- 🔁 **版本与工具链**：`sync-version` 扩展同步 `android/app/build.gradle`（versionName 3.0.0 / versionCode 300）；`engines.node >=22.13.0`、`.nvmrc` 改为 22，所有 workflow 升级到 Node 22。
+- 🔁 **版本与工具链**：`sync-version` 扩展同步 `android/app/build.gradle`（versionName 3.0.0 / versionCode 30000，公式 `major*10000+minor*100+patch`）；`engines.node >=22.13.0`、`.nvmrc` 改为 22，所有 workflow 升级到 Node 22。
 - ℹ️ **版本边界说明**：ESLint 保持 9.39.5（eslint-plugin-react 7.37.5 的 peer 上限为 9.7，暂不能升 ESLint 10）；Capacitor 保持 8.7.2（9.x 要求 Node >=24）。
 
 ### v2.1.0 更新内容（PWA 离线 + 无障碍 + 覆盖率基线）

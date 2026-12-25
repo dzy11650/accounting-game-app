@@ -60,13 +60,13 @@ export default function StepRenderer({
           </div>
         )}
         {opts.map((opt, i) => (
-          <div key={i} className="option" style={{ cursor: 'pointer', marginBottom: 8 }} onClick={() => onChoose(opt)}>
+          <button key={i} type="button" className="option" style={{ cursor: 'pointer', marginBottom: 8 }} onClick={() => onChoose(opt)}>
             <span className="opt-key">{i + 1}</span>
             <span>{opt.label}</span>
             {opt.recommended && !diff?.selfEntry && (
               <span className="chip" style={{ marginLeft: 'auto', background: 'var(--gold)', color: '#3D3A4B' }}>💡推荐</span>
             )}
-          </div>
+          </button>
         ))}
       </div>
     )

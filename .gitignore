@@ -38,6 +38,7 @@ tauri_build.log
 install_cli.log
 
 # 临时文件
+vite.config.js.timestamp-*.mjs
 _*.mjs
 _*.txt
 _*.json
@@ -45,3 +46,6 @@ _*.html
 _*.exe
 _dl_*.exe
 kjxdj-tauri-2.0.1.exe
+
+# 本地智能体工作区
+.codebuddy/

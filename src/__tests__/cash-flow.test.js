@@ -1,6 +1,18 @@
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert'
 import { createCompany, buildReports } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 test('现金流量表结构齐全且净增加额可勾稽', () => {
   const st = createCompany('shop', 'easy')

@@ -114,7 +114,19 @@ export default function Detective() {
           return (
             <div
               key={e.displayIndex}
+              role="button"
+              tabIndex={result === null ? 0 : -1}
+              aria-pressed={highlight}
+              aria-disabled={result !== null}
+              aria-label={`标记分录：借 ${e.debitAccount} ${e.debitAmount}，贷 ${e.creditAccount} ${e.creditAmount}`}
               onClick={() => result === null && toggleMark(e.displayIndex)}
+              onKeyDown={(ev) => {
+                if (result !== null) return
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                  ev.preventDefault()
+                  toggleMark(e.displayIndex)
+                }
+              }}
               className={`entry-row ${highlight ? 'highlighted' : ''}`}
               style={{
                 cursor: result === null ? 'pointer' : 'default',
@@ -142,8 +154,19 @@ export default function Detective() {
         {safeOptions.map((opt, i) => (
           <div
             key={opt.id}
+            role="button"
+            tabIndex={result === null ? 0 : -1}
+            aria-pressed={chosenId === opt.id}
+            aria-disabled={result !== null}
             className={`option ${chosenId === opt.id ? 'selected' : ''}`}
             onClick={() => result === null && setChosenId(opt.id)}
+            onKeyDown={(ev) => {
+              if (result !== null) return
+              if (ev.key === 'Enter' || ev.key === ' ') {
+                ev.preventDefault()
+                setChosenId(opt.id)
+              }
+            }}
             style={{ cursor: result === null ? 'pointer' : 'default' }}
           >
             <div className="opt-key">{String.fromCharCode(65 + i)}</div>
@@ -192,7 +215,7 @@ export default function Detective() {
       {/* ── 结算界面 ── */}
       {finished && (
         <div className="modal-mask" onClick={restart}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
+          <div className="modal" role="dialog" aria-modal="true" aria-label="案件结算" onClick={(e) => e.stopPropagation()}>
             <div style={{ textAlign: 'center', marginBottom: 16 }}>
               <div style={{ fontSize: 48 }}>🏆</div>
               <div style={{ fontWeight: 800, fontSize: 22, marginTop: 8 }}>案件告破！</div>

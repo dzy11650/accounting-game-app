@@ -14,9 +14,21 @@
  *   借 银行存款 / 贷 营业外收入-税收返补，并删除手动本年利润+=。
  *   营业外收入-税收返补应加入 PNL_SUBJECTS_TO_RESET 以便月末结转。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompany, settleTax, monthEnd, sumAccount } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 function totalAssets(s) {
   const g = (k) => sumAccount(s.balances, k)
@@ -53,7 +65,7 @@ test('#6 税收返补应计入营业外收入，现金被同笔CIT缴纳抵消',
 
   const bankBefore = s.balances['银行存款']
   const rebateBefore = sumAccount(s.balances, '营业外收入-税收返补')
-  settleTax(s, [])
+  settleTax(s, ['smallBenefit'])
   const bankAfter = s.balances['银行存款']
   const rebateAfter = sumAccount(s.balances, '营业外收入-税收返补')
 
@@ -73,7 +85,7 @@ test('#6 税收返补不应增加应交税费负债', () => {
   s.vatOutput = 0
   s.vatInput = 0
 
-  settleTax(s, [])
+  settleTax(s, ['smallBenefit'])
   // Fix: no liability balance should remain
   assert.strictEqual(sumAccount(s.balances, '应交税费-税收返补'), 0,
     'Bug 复现：税收返补不应挂账负债，应交税费 - 税收返补应=0')
@@ -88,7 +100,7 @@ test('#6 税收返补月末结转后恒等式必须平衡', () => {
   s.vatOutput = 0
   s.vatInput = 0
 
-  settleTax(s, [])
+  settleTax(s, ['smallBenefit'])
   monthEnd(s)
   assertBalanced(s, '#6 税收返补月末结转后')
 })

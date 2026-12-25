@@ -15,9 +15,21 @@
  *   借 利润分配-应付股利 div / 贷 银行存款 net / 贷 应交税费-个人所得税 tax
  *   其中 net = div - tax，公司现金总流出 = net（个税由股东承担，代扣后上缴，不从利润另扣）。
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert'
 import { createCompany, declareDividend, sumAccount } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 function setup() {
   const s = createCompany('listed', 'easy')

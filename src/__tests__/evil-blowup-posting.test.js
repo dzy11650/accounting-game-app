@@ -13,9 +13,21 @@
  * 修复后断言：
  *   借 应交税费-所得税 / 借 营业外支出-罚款 / 贷 银行存款
  */
-import { test } from 'node:test'
+import { test, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { createCompany, maybeEvilBlowup, sumAccount } from '../lib/engine.js'
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 function totalAssets(s) {
   const g = (k) => sumAccount(s.balances, k)

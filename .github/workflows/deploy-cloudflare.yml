@@ -30,12 +30,23 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-      - run: npm ci
-      - run: npm run build
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Lint
+        run: npm run lint
+      - name: Build web
+        run: npm run build
       - name: Install Wrangler globally
         run: npm install -g wrangler@4
       - name: Ensure Pages project exists
-        run: npx wrangler pages project create accounting-game --production-branch=master || true
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! npx wrangler pages project create accounting-game --production-branch=master 2>&1 | tee /tmp/cf-pages-create.log; then
+            grep -qi 'already exists' /tmp/cf-pages-create.log
+          fi
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: '11ed8fd8b35356ea99612244adb53ffa'

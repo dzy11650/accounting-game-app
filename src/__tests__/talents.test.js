@@ -1,9 +1,21 @@
-import test from 'node:test'
+import test, { beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 globalThis.localStorage = { _d:{}, getItem(k){return this._d[k]??null}, setItem(k,v){this._d[k]=v}, removeItem(k){delete this._d[k]} }
 const E = await import('../lib/engine.js')
 const T = await import('../data/talents.js')
 const S = await import('../lib/save.js')
+
+function seededRng(seed) {
+  let state = seed >>> 0
+  return () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0
+    return state / 4294967296
+  }
+}
+
+beforeEach((t) => {
+  t.mock.method(Math, 'random', seededRng(20261224))
+})
 
 test('TALENTS: 40 cards (30 base + 10 cost), unique ids, 6 families', () => {
   assert.equal(T.TALENTS.length, 40)
@@ -15,7 +27,7 @@ test('TALENTS: 40 cards (30 base + 10 cost), unique ids, 6 families', () => {
 
 test('pickTalents easy: 3 commons, no dup', () => {
   for (let i = 0; i < 50; i++) {
-    const p = T.pickTalents('easy', Math.random).picks
+    const p = T.pickTalents('easy', seededRng(i + 1)).picks
     assert.equal(p.length, 3)
     assert.equal(new Set(p.map(t => t.id)).size, 3)
     for (const t of p) assert.equal(t.rarity, 'common')
@@ -25,13 +37,13 @@ test('pickTalents easy: 3 commons, no dup', () => {
 test('pickTalents: metaUnlocked 必出已解锁卡', () => {
   const unlocked = ['flagshipStore']
   for (let i = 0; i < 30; i++) {
-    const r = T.pickTalents('hard', Math.random, { metaUnlocked: unlocked })
+    const r = T.pickTalents('hard', seededRng(i + 101), { metaUnlocked: unlocked })
     assert.equal(r.picks[0].id, 'flagshipStore', 'meta card should be picks[0]')
   }
 })
 
 test('pickTalents: freeSlots 产生 freePicks', () => {
-  const r = T.pickTalents('hard', Math.random, { metaUnlocked: ['flagshipStore','groupBuy'], freeSlots: 2 })
+  const r = T.pickTalents('hard', seededRng(42), { metaUnlocked: ['flagshipStore','groupBuy'], freeSlots: 2 })
   assert.equal(r.freeSlots, 2)
   assert.equal(r.freePicks.length, 2)
   for (const t of r.freePicks) assert.ok(t.id, 'free pick is a talent')
@@ -39,7 +51,7 @@ test('pickTalents: freeSlots 产生 freePicks', () => {
 
 test('pickTalents hard: 2 commons + 1 rare', () => {
   for (let i = 0; i < 50; i++) {
-    const p = T.pickTalents('hard', Math.random).picks
+    const p = T.pickTalents('hard', seededRng(i + 201)).picks
     const rarities = p.map(t => t.rarity).sort()
     assert.deepEqual(rarities, ['common', 'common', 'rare'])
   }
@@ -236,8 +248,8 @@ test('rndProMax: 科技类研发加计 120%（rndSuperBoost 0.2）', () => {
   // 造研发费用 10 万
   E.applyBusiness(s, [{ side: 'debit', account: '研发费用', amount: 10 }, { side: 'credit', account: '银行存款', amount: 10 }], '研发', 1)
   s.balances['本年利润'] = 100
-  const r = E.settleTax(s, ['rndDeduction'])
-  // 加计 120%：taxableProfit = 100 - 10×1.2 = 88；88≤300 → 小微 5%
+  const r = E.settleTax(s, ['rndDeduction', 'smallBenefit'])
+  // 加计 120%：taxableProfit = 100 - 10×1.2 = 88；88≤300 → 需显式选 smallBenefit 享小微 5%
   // 实际 engine 的 settleTax 在算 cit 后还会返补 taxRebate(10%) 入本年利润，cit 含返补后利润
   // 简化断言：cit 在 4.4~4.6 之间（返补影响 ±0.2）
   assert.ok(r.cit >= 4.3 && r.cit <= 4.7, `cit=${r.cit}`)

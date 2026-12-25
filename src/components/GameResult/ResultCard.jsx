@@ -2,10 +2,15 @@
  * 经营结果卡片
  * 通关/失败后展示最终成绩、雷达图、决策回放
  */
-import React, { useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fmtW } from '../../lib/engine.js'
 import { buildShareText, copyText, shareText } from '../../lib/share.js'
+import { evaluateEnding } from '../../lib/endings.js'
+import { extractReviewItems } from '../../lib/review.js'
+import { useUser } from '../../store/UserContext.jsx'
+import EndingBanner from './EndingBanner.jsx'
+import ReviewList from './ReviewList.jsx'
 
 function RadarChart({ scores }) {
   if (!scores) return null
@@ -56,6 +61,44 @@ function RadarChart({ scores }) {
 export default function ResultCard({ result, sim, onRestart, shareContext, onHome }) {
   const navigate = useNavigate()
   const [shareMsg, setShareMsg] = useState('')
+  const { dispatch } = useUser()
+
+  const ending = useMemo(() => (result ? evaluateEnding(result, sim) : null), [result, sim])
+  const reviewItems = useMemo(() => (result ? extractReviewItems(sim) : []), [result, sim])
+  const contractStats = useMemo(() => {
+    if (!result && !sim) return null
+    const cs = result?.contractStats || sim?.contractStats
+    if (!cs || typeof cs !== 'object') return null
+    const total = Number(cs.total)
+    const done = Number(cs.done)
+    if (!Number.isFinite(total) || total <= 0) return null
+    const safeDone = Number.isFinite(done) ? Math.max(0, Math.min(Math.floor(done), Math.floor(total))) : 0
+    return { done: safeDone, total: Math.floor(total) }
+  }, [result, sim])
+
+  // 结果签名防重：同一局重复渲染 / StrictMode 双执行只持久化一次
+  const persistedSigRef = useRef(null)
+  const resultSig = result
+    ? [
+        ending?.id || '',
+        result.ok ? 1 : 0,
+        result.stars ?? '',
+        result.profit ?? '',
+        result.cash ?? '',
+        sim?.month ?? '',
+        reviewItems.map((it) => it.key).join(','),
+      ].join('|')
+    : ''
+
+  useEffect(() => {
+    if (!result || !ending) return
+    if (persistedSigRef.current === resultSig) return
+    persistedSigRef.current = resultSig
+    dispatch({ type: 'UNLOCK_ENDING', id: ending.id })
+    if (reviewItems.length > 0) {
+      dispatch({ type: 'ADD_REVIEW_ITEMS', items: reviewItems })
+    }
+  }, [result, ending, resultSig, reviewItems, dispatch])
 
   if (!result) return null
 
@@ -87,6 +130,8 @@ export default function ResultCard({ result, sim, onRestart, shareContext, onHom
           </div>
         )}
 
+        <EndingBanner ending={ending} />
+
         <RadarChart scores={result.scores} />
 
         <div className="card" style={{ background: '#FFFDF8', textAlign: 'left', marginTop: 10 }}>
@@ -94,6 +139,9 @@ export default function ResultCard({ result, sim, onRestart, shareContext, onHom
           <div>现金余额：¥{fmtW(result.cash)}万</div>
           <div>累计接单：{result.ordersFulfilled || 0} 笔</div>
           <div>容错剩余：{sim?.lives ?? 0}</div>
+          {contractStats && (
+            <div>📜 契约达成 {contractStats.done}/{contractStats.total}</div>
+          )}
         </div>
 
         {result?.insights?.length > 0 && (
@@ -113,6 +161,8 @@ export default function ResultCard({ result, sim, onRestart, shareContext, onHom
             ))}
           </div>
         )}
+
+        <ReviewList items={reviewItems} />
 
         <button className="btn mt12" onClick={onRestart}>🔄 再开一家</button>
         {onHome && <button className="btn ghost mt12" onClick={onHome}>🏠 返回主界面</button>}

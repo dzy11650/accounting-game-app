@@ -1,7 +1,7 @@
 {
   "name": "accounting-game-app",
   "private": true,
-  "version": "3.0.0",
+  "version": "3.1.0",
   "type": "module",
   "description": "面向零基础人员的会计入门教学App，融入游戏化元素",
   "main": "electron/main.js",
@@ -13,7 +13,6 @@
     "pack:nsis": "npm run check-fresh && electron-builder --win nsis",
     "pack:portable": "npm run check-fresh && electron-builder --win portable",
     "pack:dir": "npm run check-fresh && electron-builder --win dir",
-    "tauri": "tauri",
     "android:build": "npm run build && npx cap sync android",
     "android:open": "npx cap open android",
     "android:run": "npm run build && npx cap sync android && npx cap run android",
@@ -23,7 +22,7 @@
     "electron:dev": "npm run build && electron .",
     "electron:build": "npm run pack:nsis",
     "sync-version": "node scripts/sync-version.mjs",
-    "test:coverage": "node --test --experimental-test-coverage src/__tests__/*.test.js src/lib/*.test.js"
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude='**/*.test.js' --test-coverage-lines=75 --test-coverage-branches=65 --test-coverage-functions=65 --experimental-test-isolation=none --test-concurrency=1 src/__tests__/*.test.js src/lib/*.test.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.7.2",
@@ -35,7 +34,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
-    "@tauri-apps/cli": "^2.13.1",
     "@vitejs/plugin-react": "^6.4.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
