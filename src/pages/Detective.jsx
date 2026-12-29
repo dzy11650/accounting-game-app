@@ -118,7 +118,6 @@ export default function Detective() {
               tabIndex={result === null ? 0 : -1}
               aria-pressed={highlight}
               aria-disabled={result !== null}
-              aria-label={`标记分录：借 ${e.debitAccount} ${e.debitAmount}，贷 ${e.creditAccount} ${e.creditAmount}`}
               onClick={() => result === null && toggleMark(e.displayIndex)}
               onKeyDown={(ev) => {
                 if (result !== null) return

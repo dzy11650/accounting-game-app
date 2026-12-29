@@ -4,7 +4,8 @@
  */
 import React from 'react'
 import { MOOD_LABEL } from '../../lib/engine.js'
-import { MILESTONES } from '../../lib/engine.js'
+import { MILESTONES, getBuildMultipliers } from '../../lib/engine.js'
+import { BUILD_CONSTANTS } from '../../lib/build.js'
 import TalentChips from './TalentChips.jsx'
 
 export default function GameStateBar({ sim, chapter }) {
@@ -75,6 +76,27 @@ export default function GameStateBar({ sim, chapter }) {
           )}
 
           {/* roguelike 天赋 chips：已选天赋 + 已触发羁绊 */}
+          {/* 经营 Build 乘区摘要 */}
+          {(() => {
+            const m = getBuildMultipliers(sim)
+            const owned = (sim.buildCards || []).length
+            return (
+              <div className="flex gap8 mt8" style={{ flexWrap: 'wrap', alignItems: 'center' }} aria-label="经营 Build 乘区">
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#8A5A00' }}>
+                  🌀 Build {owned}/{BUILD_CONSTANTS.MAX_DECK_SIZE}
+                </span>
+                <span className="chip" style={{ fontSize: 11 }}>📦 量 ×{m.volumeMult.toFixed(2)}</span>
+                <span className="chip" style={{ fontSize: 11 }}>💎 价 ×{m.priceMult.toFixed(2)}</span>
+                <span className="chip" style={{ fontSize: 11 }}>🔄 周转 ×{m.turnoverMult.toFixed(2)}</span>
+                {m.keystone && (
+                  <span className="chip" style={{ fontSize: 11, background: m.keystone.active ? '#F3E8FF' : '#F1F3F5', color: '#6B2D91' }}>
+                    🌀 飞轮 {m.keystone.active ? '已激活' : '待增长≥10%'}
+                  </span>
+                )}
+              </div>
+            )
+          })()}
+
           <TalentChips sim={sim} />
 
           {/* 天赋·内幕消息：提前 1 个月知道下月事件倾向 */}

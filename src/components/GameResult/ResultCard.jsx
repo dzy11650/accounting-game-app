@@ -4,7 +4,8 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { fmtW } from '../../lib/engine.js'
+import { fmtW, computeCompanyValuation, getBuildMultipliers } from '../../lib/engine.js'
+import { getStrategyCard, ZONES } from '../../data/strategyCards.js'
 import { buildShareText, copyText, shareText } from '../../lib/share.js'
 import { evaluateEnding } from '../../lib/endings.js'
 import { extractReviewItems } from '../../lib/review.js'
@@ -65,6 +66,8 @@ export default function ResultCard({ result, sim, onRestart, shareContext, onHom
 
   const ending = useMemo(() => (result ? evaluateEnding(result, sim) : null), [result, sim])
   const reviewItems = useMemo(() => (result ? extractReviewItems(sim) : []), [result, sim])
+  const valuation = useMemo(() => result?.valuation || (sim ? computeCompanyValuation(sim) : null), [result, sim])
+  const buildM = useMemo(() => (sim ? getBuildMultipliers(sim) : null), [sim])
   const contractStats = useMemo(() => {
     if (!result && !sim) return null
     const cs = result?.contractStats || sim?.contractStats
@@ -131,6 +134,29 @@ export default function ResultCard({ result, sim, onRestart, shareContext, onHom
         )}
 
         <EndingBanner ending={ending} />
+
+        {valuation && (
+          <section className="card" role="region" aria-label="公司估值与 Build 复盘" style={{ background: 'linear-gradient(135deg,#FFF8E8,#F3E8FF)', textAlign: 'left', marginTop: 10 }}>
+            <div className="flex between center" style={{ gap: 8 }}>
+              <div style={{ fontWeight: 800, fontSize: 14 }}>🏦 公司估值</div>
+              <span className="chip" style={{ fontSize: 11 }}>{valuation.archetypeName} · {valuation.multiple.toFixed(2)}×</span>
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 900, color: 'var(--primary-deep)', marginTop: 4 }}>{valuation.formatted}</div>
+            <div style={{ fontSize: 11, color: 'var(--text-soft)', marginTop: 2 }}>{valuation.breakdown?.formula}</div>
+            {buildM && (
+              <div style={{ marginTop: 8, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                {Object.entries(ZONES).map(([k, z]) => (
+                  <span key={k} className="chip" style={{ fontSize: 11 }}>{z.name} ×{buildM.zones[k].effective.toFixed(2)}</span>
+                ))}
+              </div>
+            )}
+            {Array.isArray(sim?.buildCards) && sim.buildCards.length > 0 && (
+              <div style={{ fontSize: 11, lineHeight: 1.7, marginTop: 6, color: 'var(--text-soft)' }}>
+                🎴 本局 Build：{sim.buildCards.map((id) => getStrategyCard(id)?.name || id).join(' · ')}
+              </div>
+            )}
+          </section>
+        )}
 
         <RadarChart scores={result.scores} />
 

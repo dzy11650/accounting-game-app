@@ -57,6 +57,13 @@ export function migrate(s) {
       done: typeof cs.done === 'number' && Number.isFinite(cs.done) ? cs.done : 0,
       total: typeof cs.total === 'number' && Number.isFinite(cs.total) ? cs.total : 0,
     }
+    // 经营 Build 字段：旧档补默认值
+    if (!Array.isArray(s.sim.buildCards)) s.sim.buildCards = []
+    if (s.sim.strategyDraft == null || typeof s.sim.strategyDraft !== 'object' || Array.isArray(s.sim.strategyDraft)) {
+      s.sim.strategyDraft = null
+    }
+    if (!Array.isArray(s.sim.strategyDraftHistory)) s.sim.strategyDraftHistory = []
+    if (typeof s.sim.flywheelStacks !== 'number' || !Number.isFinite(s.sim.flywheelStacks)) s.sim.flywheelStacks = 0
   }
   return s
 }

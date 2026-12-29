@@ -2,6 +2,8 @@
 // 贴近真实会计：借款次月起每月计提利息；固定资产按月折旧；权责发生制
 
 import { getCompany } from '../data/companies.js'
+import { computeBuildEffects, drawStrategyDraft, addBuildCard } from './build.js'
+import { computeValuation } from './valuation.js'
 
 // 金额格式化：保留 1 位小数（万元单位），消除浮点尾差如 27.650000000000002
 export const fmtW = (v) => Number((v || 0).toFixed(1)).toFixed(1)
@@ -393,6 +395,11 @@ marketData: initMarketData(companyId, diffId),
     // 研发树与损耗管理
     rdProject: null, // 当前研发项目：{name, stage, invested, remaining, successRate, onSuccessType, onSuccessName, failHandled, level}
     eventBuffer: {}, // 随机事件缓冲
+    // —— roguelike 经营 Build（季度 draft）——
+    buildCards: [],             // 已选策略卡 id 列表（上限 8，keystone ≤1）
+    strategyDraft: null,        // 当前待选季度 draft：{ month, cards: string[] }
+    strategyDraftHistory: [],   // 历史选择记录：{ month, cardId }
+    flywheelStacks: 0,          // 增长飞轮复利层数（上限 5）
   }
   return state
 }
@@ -1536,7 +1543,8 @@ export function genOrder(state, rng = Math.random, opts = {}) {
   const sizeRoll = 0.6 + rng() * 0.9                 // 0.6~1.5 倍基准
   // 工资效率（不满度/罢工）直接压低可承接的生意规模，影响营收与成本
   const we = wageEfficiency(state)
-  const amount = +(base * sizeRoll * moodFactor(state) * we).toFixed(2)
+  const mult = getBuildMultipliers(state)
+  const amount = +(base * sizeRoll * moodFactor(state) * we * mult.volumeMult * mult.priceMult).toFixed(2)
   const marginMult = (state.diffEcon && state.diffEcon.marginMult) || 1
   let margin = +(co.economics.margin * marginMult * (0.7 + rng() * 0.6)).toFixed(2) // 毛利率波动（受难度系数影响）
   // 天赋·爆款单品：第 1 张订单（或显式指定）毛利率 +15%
@@ -1544,10 +1552,16 @@ export function genOrder(state, rng = Math.random, opts = {}) {
     margin = Math.min(0.95, +(margin + 0.15).toFixed(2))
   }
   let creditRoll = rng()
-  let credit = creditRoll < 0.45 ? 0 : creditRoll < 0.8 ? (rng() < 0.5 ? 1 : 2) : 3
+  // 周转乘区：提升现销概率、缩短赊销账期（不改 rng 调用次数，保持测试确定性）
+  const cashThreshold = Math.min(0.85, 0.45 + 0.12 * (mult.turnoverMult - 1))
+  let credit = creditRoll < cashThreshold ? 0 : creditRoll < 0.8 ? (rng() < 0.5 ? 1 : 2) : 3
+  const termCut = Math.floor((mult.turnoverMult - 1) * 1.5)
+  if (termCut > 0 && credit > 0) credit = Math.max(0, credit - termCut)
   // 天赋·大客户通道：赊销回款期 3→2（credit 减少 creditTermBoost 个月），毛利 +5%
   if (state.creditTermBoost && credit > 0) credit = Math.max(1, credit - state.creditTermBoost)
   if (state.orderMarginBoost) margin = +(margin + state.orderMarginBoost).toFixed(2)
+  // 价乘区带来小幅毛利率提升（MPa 上限 0.95，避免违背现实毛利常识）
+  if (mult.priceMult > 1) margin = Math.min(0.95, +(margin + 0.04 * (mult.priceMult - 1)).toFixed(2))
   const customers = ['便利店', '写字楼团购', '直播达人', '老客户返单', '政府定点', '连锁商超']
   const customer = customers[Math.floor(rng() * customers.length)]
   return {
@@ -2251,4 +2265,86 @@ export function applyCompanySpecialEvent(state, choice) {
     default:
       return { success: false, message: '未知专属事件类型' }
   }
+}
+
+// ================= 经营 Build 乘区与估值接入 =================
+
+/** 从 history 计算最近两月营收环比增速（缺失返回 0） */
+export function recentRevenueGrowth(state) {
+  const h = state && Array.isArray(state.history) ? state.history : []
+  const last = h.length > 0 ? h[h.length - 1] : null
+  const prev = h.length > 1 ? h[h.length - 2] : null
+  const a = last && typeof last.revenue === 'number' && Number.isFinite(last.revenue) ? last.revenue : 0
+  const b = prev && typeof prev.revenue === 'number' && Number.isFinite(prev.revenue) ? prev.revenue : 0
+  return b > 0 ? (a - b) / b : 0
+}
+
+export function getBuildMultipliers(state) {
+  return computeBuildEffects(state && state.buildCards, {
+    revenueGrowth: recentRevenueGrowth(state),
+    flywheelStacks: state && state.flywheelStacks,
+  })
+}
+
+/** 生成季度三选一 Draft（返回并写入 state.strategyDraft） */
+export function rollStrategyDraft(state, rng = Math.random) {
+  if (!state || typeof state !== 'object') return null
+  // 增长飞轮：季度复利层数在维持增长时累积（上限 5）
+  if ((state.buildCards || []).includes('flywheel') && recentRevenueGrowth(state) >= 0.10) {
+    state.flywheelStacks = Math.min(5, (state.flywheelStacks || 0) + 1)
+  }
+  const picks = drawStrategyDraft({ ownedCards: state.buildCards, rng })
+  state.strategyDraft = { month: state.month || 0, cards: picks.map((c) => c.id), picked: null }
+  return state.strategyDraft
+}
+
+/** 选择季度 Draft 策略卡：校验、入牌组、记录历史，不直接 mutate 入参数组 */
+export function pickStrategyDraft(state, cardId) {
+  const draft = state && state.strategyDraft
+  if (!draft || !Array.isArray(draft.cards) || !draft.cards.includes(cardId)) {
+    return { ok: false, reason: '当前没有这张待选策略卡' }
+  }
+  const res = addBuildCard(state.buildCards || [], cardId)
+  if (!res.ok) return res
+  state.buildCards = res.cards
+  state.strategyDraftHistory = Array.isArray(state.strategyDraftHistory) ? state.strategyDraftHistory : []
+  state.strategyDraftHistory.push({ month: draft.month ?? state.month ?? 0, cardId })
+  state.strategyDraft = null
+  return { ok: true, cards: res.cards, cardId }
+}
+
+/** 跳过本季 Draft */
+export function skipStrategyDraft(state) {
+  if (state && state.strategyDraft) {
+    state.strategyDraft.picked = null
+    state.strategyDraft = null
+  }
+}
+
+/** 周转乘区带来的可接订单张数（基础 3，最多 5） */
+export function getMonthlyOrderSlotCount(state) {
+  const t = getBuildMultipliers(state).turnoverMult
+  return Math.min(5, 3 + Math.ceil(Math.max(0, t - 1) * 2))
+}
+
+/** 从 sim 构造估值指标并按 build 形态给出公司估值 */
+export function computeCompanyValuation(state) {
+  const b = (state && state.balances) || {}
+  const cum = (state && state.cum) || {}
+  const revenue = Math.max(0, +((cum.revenue || sumAccount(b, '主营业务收入')) || 0).toFixed(2))
+  const cost = Math.max(0, +((cum.cost || sumAccount(b, '主营业务成本')) || 0).toFixed(2))
+  const h = (state && Array.isArray(state.history)) ? state.history : []
+  const last3 = h.slice(-3).reduce((sum, x) => sum + (x && Number.isFinite(x.revenue) ? x.revenue : 0), 0)
+  const annualRevenue = last3 * 4
+  const netProfit = +(b['本年利润'] || 0).toFixed(2)
+  const total = +totalAssets(b).toFixed(2)
+  return computeValuation({
+    revenue,
+    netProfit,
+    grossMargin: revenue > 0 ? (revenue - cost) / revenue : 0,
+    revenueGrowth: recentRevenueGrowth(state),
+    assetTurnover: total > 0 ? annualRevenue / total : 0,
+    totalAssets: total,
+    cash: +(b['银行存款'] || 0).toFixed(2),
+  })
 }

@@ -11,12 +11,16 @@ import {
   MOOD_LABEL, rollYearMood, moodFactor, evilAct, fmtW,
   wageEfficiency, resolveStrike, evilSalary, evilTaxAdjust, evilTaxOwe,
   genOrder, fulfillOrder, trackChoice, decisionInsights, endOfMonthExtras,
-  scoreMetrics, overallStars, MILESTONES,
+  scoreMetrics, MILESTONES,
   analyzeDecision, checkProcessBadges,
   vatOnPurchaseForFactory, expenseRnD, capitalizeRnD, amortizeRnD, ipoFunding, startRdProject,
   pickCompanySpecialEvent, applyCompanySpecialEvent, resolveOptions,
   updateMarketShare,
+  rollStrategyDraft, pickStrategyDraft, skipStrategyDraft,
+  getMonthlyOrderSlotCount, computeCompanyValuation,
 } from '../lib/engine.js'
+import { starsFromValuation } from '../lib/valuation.js'
+import { getStrategyCard, ZONES } from '../data/strategyCards.js'
 import { pickTalents, applyTalent } from '../data/talents.js'
 import TalentPicker from '../components/GameStart/TalentPicker.jsx'
 import { loadSave, writeSave, clearSave } from '../lib/save.js'
@@ -30,6 +34,7 @@ import ProjectSelector from '../components/GameStart/ProjectSelector.jsx'
 import LoadPrompt from '../components/GameStart/LoadPrompt.jsx'
 import GameStateBar from '../components/GamePlay/GameStateBar.jsx'
 import ContractCard from '../components/GamePlay/ContractCard.jsx'
+import StrategyDraftPanel from '../components/GamePlay/StrategyDraftPanel.jsx'
 import StepRenderer from '../components/GamePlay/StepRenderer.jsx'
 import EvilRiskIndicator from '../components/GamePlay/EvilRiskIndicator.jsx'
 import AnalysisCard from '../components/GamePlay/AnalysisCard.jsx'
@@ -203,6 +208,11 @@ function Game() {
       if (!s.contract && !save.ended && (save.stepIdx || 0) > 0) {
         s.contract = rollContract(s)
         persist(s, save.coId, save.diffId, cIdx, save.stepIdx || 0, false)
+      }
+      // 季度策略 draft：旧档/中断存档若缺当季 draft 且尚未选择则补发
+      if (!save.ended && !s.strategyDraft && (s.month || 0) % 3 === 1) {
+        const chosen = (s.strategyDraftHistory || []).some((h) => h.month === s.month)
+        if (!chosen) rollStrategyDraft(s)
       }
     }
     setSim(s); setCoId(save.coId); setDiffId(save.diffId)
@@ -482,7 +492,8 @@ function Game() {
       if (chapter.id === 'continuing') {
         // 天赋·爆款单品：每月第 1 张订单 margin +15%
         const orders = []
-        for (let i = 0; i < 3; i++) orders.push(genOrder(s, Math.random, { hitProduct: i === 0 }))
+        const slotCount = getMonthlyOrderSlotCount(s)
+        for (let i = 0; i < slotCount; i++) orders.push(genOrder(s, Math.random, { hitProduct: i === 0 }))
         s.monthOrders = orders
         setMonthOrders(orders)
         // 月度经营契约：月初发放 1 张契约，随 writeSave 持久化
@@ -493,6 +504,11 @@ function Game() {
           total: typeof cs.total === 'number' && Number.isFinite(cs.total) ? cs.total : 0,
         }
         s.contract = rollContract(s)
+        // 季度经营决策：每季初（month % 3 === 1）发放三选一策略卡，与契约同屏
+        if ((s.month || 0) % 3 === 1) {
+          const chosen = (s.strategyDraftHistory || []).some((h) => h.month === s.month)
+          if (!s.strategyDraft && !chosen) rollStrategyDraft(s)
+        }
       } else {
         setMonthOrders([])
       }
@@ -709,7 +725,7 @@ function Game() {
     setSim(s)
     // 天赋系统：跨年（year+1）且已选 <3 张时，进入天赋补给
     const prevYear = sim.year || 1
-    if ((s.year || 1) > prevYear && (s.talents || []).length < 3) {
+    if (chapter.id !== 'continuing' && (s.year || 1) > prevYear && (s.talents || []).length < 3) {
       const freeSlots2 = Math.min(2, (useUserStateRef.current?.metaLevel || 1) - 1)
       const tp2 = pickTalents(diffId, Math.random, { metaUnlocked: useUserStateRef.current?.metaUnlockedTalents || [], freeSlots: freeSlots2 })
       setPendingTalent({ picks: tp2.picks, freePicks: tp2.freePicks, freeSlots: tp2.freeSlots, year: s.year })
@@ -797,12 +813,13 @@ function Game() {
     const cash = s.balances['银行存款']
     const ok = cash >= 0 && !s.failed
     const scores = scoreMetrics(s)
-    const stars = overallStars(scores)
+    const valuation = computeCompanyValuation(s)
+    const stars = starsFromValuation(valuation.valuation, diffId)
     const contractSummary = summarizeContractHistory(Array.isArray(s.contractHistory) ? s.contractHistory : [])
     const res = {
       ok, stars,
       reason: ok ? `通关！净利润¥${fmtW(profit)}万 现金¥${fmtW(cash)}万` : '未达成通关条件',
-      profit, cash, scores,
+      profit, cash, scores, valuation,
       insights: decisionInsights(s),
       milestones: (s.reachedMilestones || []).map((id) => MILESTONES.find((m) => m.id === id)).filter(Boolean),
       ordersFulfilled: s.choices?.ordersFulfilled || 0,
@@ -959,6 +976,32 @@ const clone = (s) => {
           title={pendingTalent.isNewGame ? '开局选择天赋' : `第${pendingTalent.year}年 · 天赋补给`}
           subtitle="roguelike 天赋：每年重抽，最多 3 张。选择后永久生效，会计分录随之变化。"
         />
+      </>
+    )
+  }
+
+  if (sim?.strategyDraft && chapter?.id === 'continuing' && !ended && !pendingTalent && !pendingStrike && !pendingSpecial && !pendingCompany && !showGeneralConfirm) {
+    const chooseCard = (cardId) => {
+      const s = clone(sim)
+      const r = pickStrategyDraft(s, cardId)
+      if (!r.ok) { setToast(`⚠️ ${r.reason}`); return }
+      setSim(s)
+      persist(s, coId, diffId, chapterIdx, stepIdx, false)
+      const card = getStrategyCard(cardId)
+      const zone = card ? (ZONES[card.zone]?.name || card.zone) : ''
+      setToast(`🎴 策略生效：${card ? card.name : cardId} · ${zone} 乘区已更新`)
+    }
+    const skipCard = () => {
+      const s = clone(sim)
+      skipStrategyDraft(s)
+      setSim(s)
+      persist(s, coId, diffId, chapterIdx, stepIdx, false)
+      setToast('已跳过本季选牌')
+    }
+    return (
+      <>
+        <Toast message={toast} onClose={() => setToast('')} />
+        <StrategyDraftPanel sim={sim} onSelect={chooseCard} onSkip={skipCard} />
       </>
     )
   }
